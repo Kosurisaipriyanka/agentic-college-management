@@ -1,0 +1,55 @@
+from fastapi import FastAPI
+from app.database import Base, engine
+
+from app.models.user import User
+from app.models.student import Student
+from app.models.parent import Parent
+from app.models.counsellor import Counsellor
+from app.models.attendance import Attendance
+from app.routes.attendance import router as attendance_router
+from app.routes.test_data import router as test_data_router
+from app.routes.students import router as students_router
+from app.routes.auth import router as auth_router
+from app.routes.student import router as student_router
+from app.routes.parent import router as parent_router
+from app.routes.counsellor import router as counsellor_router
+from app.routes.counselling import router as counselling_router
+from app.routes.message import router as message_router	
+from app.routes.hod import router as hod_router
+from app.routes.marks import router as marks_router
+from app.routes import voice_message
+from app.database import Base, engine
+import app.models
+
+Base.metadata.create_all(bind=engine)
+
+app = FastAPI(
+    title="Agentic College Management System",
+    version="1.0.0"
+)
+app.include_router(attendance_router)
+app.include_router(test_data_router)
+app.include_router(students_router)
+app.include_router(auth_router)
+app.include_router(student_router)
+app.include_router(parent_router)
+app.include_router(counsellor_router)
+app.include_router(counselling_router)
+app.include_router(message_router)
+app.include_router(hod_router)
+app.include_router(marks_router)
+app.include_router(voice_message.router)
+
+
+@app.get("/")
+def root():
+    return {
+        "message": "Agentic College Management API is running"
+    }
+
+
+@app.get("/health")
+def health():
+    return {
+        "status": "healthy"
+    }

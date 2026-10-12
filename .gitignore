@@ -1,0 +1,11 @@
+
+backend/venv/
+**/venv/
+__pycache__/
+*.pyc
+.env
+*.db
+uploads/
+backend/import_data/student_initial_credentials.csv
+backend/import_data/*.zip
+backend/import_data/*.xlsx

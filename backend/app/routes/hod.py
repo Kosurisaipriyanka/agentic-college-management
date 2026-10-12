@@ -1,0 +1,339 @@
+
+from fastapi import APIRouter, Depends, HTTPException
+
+from app.database import SessionLocal
+from app.models.hod import HOD
+from app.models.user import User
+from app.models.student import Student
+from app.models.attendance import Attendance
+from app.models.marks import Marks
+from app.models.subject import Subject
+from app.models.attendance_sync import AttendanceSync
+from app.utils.auth_utils import require_role
+
+
+router = APIRouter(
+    prefix="/hod",
+    tags=["HOD Dashboard"]
+)
+
+
+def get_status(percentage: float):
+    if percentage >= 85:
+        return "GOOD"
+    elif percentage >= 75:
+        return "NEEDS ATTENTION"
+    else:
+        return "ALERT"
+
+
+def get_iot_students(db):
+    """Get students from the IoT department using either department name."""
+    return db.query(Student).filter(
+        Student.department.in_(["IoT", "Internet of Things"])
+    ).all()
+
+
+def calculate_overall_attendance(records):
+    """Calculate weighted attendance using classes attended/conducted."""
+    total_conducted = sum(
+        record.classes_conducted or 0 for record in records
+    )
+    total_attended = sum(
+        record.classes_attended or 0 for record in records
+    )
+
+    if total_conducted == 0:
+        return 0.0
+
+    return (total_attended / total_conducted) * 100
+
+
+@router.get("/dashboard")
+def hod_dashboard(
+    current_user=Depends(require_role("hod"))
+):
+    db = SessionLocal()
+
+    try:
+        user = db.query(User).filter(
+            User.user_id == current_user["user_id"]
+        ).first()
+
+        if not user:
+            raise HTTPException(
+                status_code=404,
+                detail="HOD user not found"
+            )
+
+        hod = db.query(HOD).filter(
+            HOD.user_id == user.id
+        ).first()
+
+        students = get_iot_students(db)
+
+        year_summary = {}
+
+        for year in range(1, 5):
+            year_students = [
+                student for student in students
+                if student.year == year
+            ]
+
+            year_summary[f"year_{year}"] = {
+                "total_students": len(year_students)
+            }
+
+        risk_students = []
+        subject_risks = []
+
+        for student in students:
+            attendance_records = db.query(Attendance).filter(
+                Attendance.student_id == student.id
+            ).all()
+
+            overall = calculate_overall_attendance(
+                attendance_records
+            )
+
+            if overall < 75:
+                risk_students.append({
+                    "student_id": student.student_id,
+                    "year": student.year,
+                    "attendance": round(overall, 2),
+                    "status": "ALERT"
+                })
+
+            for record in attendance_records:
+                if record.percentage is not None and record.percentage < 75:
+                    subject = db.query(Subject).filter(
+                        Subject.id == record.subject_id
+                    ).first()
+
+                    subject_risks.append({
+                        "student_id": student.student_id,
+                        "year": student.year,
+                        "subject_code": subject.code if subject else None,
+                        "subject_name": subject.name if subject else None,
+                        "attendance": round(record.percentage, 2),
+                        "status": "ALERT"
+                    })
+
+        return {
+            "hod": user.name,
+            "department": "Internet of Things",
+            "total_students": len(students),
+            "year_summary": year_summary,
+            "risk_students": risk_students,
+            "subject_risks": subject_risks
+        }
+
+    finally:
+        db.close()
+
+
+@router.get("/students/year/{year}")
+def get_students_by_year(
+    year: int,
+    current_user=Depends(require_role("hod"))
+):
+    if year not in range(1, 5):
+        raise HTTPException(
+            status_code=400,
+            detail="Year must be between 1 and 4"
+        )
+
+    db = SessionLocal()
+
+    try:
+        students = db.query(Student).filter(
+            Student.department.in_(["IoT", "Internet of Things"]),
+            Student.year == year
+        ).all()
+
+        result = []
+
+        for student in students:
+            user = db.query(User).filter(
+                User.id == student.user_id
+            ).first()
+
+            result.append({
+                "student_id": student.student_id,
+                "name": user.name if user else None,
+                "year": student.year,
+                "phone": student.phone,
+                "parent_phone": student.parent_phone
+            })
+
+        return {
+            "department": "Internet of Things",
+            "year": year,
+            "total_students": len(result),
+            "students": result
+        }
+
+    finally:
+        db.close()
+
+
+@router.get("/risk-students")
+def get_risk_students(
+    current_user=Depends(require_role("hod"))
+):
+    db = SessionLocal()
+
+    try:
+        students = get_iot_students(db)
+        risk_students = []
+
+        for student in students:
+            attendance_records = db.query(Attendance).filter(
+                Attendance.student_id == student.id
+            ).all()
+
+            overall = calculate_overall_attendance(
+                attendance_records
+            )
+
+            if overall < 85:
+                user = db.query(User).filter(
+                    User.id == student.user_id
+                ).first()
+
+                risk_students.append({
+                    "student_id": student.student_id,
+                    "name": user.name if user else None,
+                    "year": student.year,
+                    "attendance": round(overall, 2),
+                    "status": get_status(overall)
+                })
+
+        return {
+            "department": "Internet of Things",
+            "total_risk_students": len(risk_students),
+            "students": risk_students
+        }
+
+    finally:
+        db.close()
+
+
+@router.get("/academic-risk")
+def get_academic_risk(
+    current_user=Depends(require_role("hod"))
+):
+    db = SessionLocal()
+
+    try:
+        students = get_iot_students(db)
+        risk_students = []
+
+        for student in students:
+            user = db.query(User).filter(
+                User.id == student.user_id
+            ).first()
+
+            attendance_records = db.query(Attendance).filter(
+                Attendance.student_id == student.id
+            ).all()
+
+            attendance = calculate_overall_attendance(
+                attendance_records
+            )
+
+            marks_records = db.query(Marks).filter(
+                Marks.student_id == student.id
+            ).all()
+
+            valid_marks = [
+                record for record in marks_records
+                if record.max_marks and record.max_marks > 0
+            ]
+
+            if valid_marks:
+                marks_percentage = sum(
+                    (record.marks_obtained / record.max_marks) * 100
+                    for record in valid_marks
+                ) / len(valid_marks)
+            else:
+                marks_percentage = None
+
+            backlog_records = db.query(Marks).filter(
+                Marks.student_id == student.id,
+                Marks.status == "FAIL"
+            ).all()
+
+            backlog_count = len(backlog_records)
+            reasons = []
+
+            if attendance < 75:
+                reasons.append("LOW ATTENDANCE")
+
+            # Do not classify students as having low marks
+            # when marks have not been imported yet.
+            if marks_percentage is not None and marks_percentage < 40:
+                reasons.append("LOW MARKS")
+
+            if backlog_count > 0:
+                reasons.append("BACKLOGS")
+
+            if reasons:
+                risk_students.append({
+                    "student_id": student.student_id,
+                    "name": user.name if user else None,
+                    "year": student.year,
+                    "attendance": round(attendance, 2),
+                    "marks_percentage": (
+                        round(marks_percentage, 2)
+                        if marks_percentage is not None
+                        else None
+                    ),
+                    "backlog_count": backlog_count,
+                    "risk_reasons": reasons
+                })
+
+        return {
+            "department": "Internet of Things",
+            "total_academic_risk_students": len(risk_students),
+            "students": risk_students
+        }
+
+    finally:
+        db.close()
+
+
+@router.get("/attendance-sync-history")
+def get_attendance_sync_history(
+    current_user=Depends(require_role("hod"))
+):
+    db = SessionLocal()
+
+    try:
+        history = db.query(AttendanceSync).order_by(
+            AttendanceSync.uploaded_at.desc()
+        ).all()
+
+        return {
+            "total_uploads": len(history),
+            "history": [
+                {
+                    "id": record.id,
+                    "filename": record.filename,
+                    "total_records": record.total_records,
+                    "created_records": record.created_records,
+                    "updated_records": record.updated_records,
+                    "skipped_records": record.skipped_records,
+                    "status": record.status,
+                    "message": record.message,
+                    "uploaded_at": (
+                        record.uploaded_at.isoformat()
+                        if record.uploaded_at else None
+                    )
+                }
+                for record in history
+            ]
+        }
+
+    finally:
+        db.close()
