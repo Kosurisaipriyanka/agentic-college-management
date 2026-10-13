@@ -19,7 +19,7 @@ from app.routes import voice_message
 from app.routes.agent_workflow import router as agent_router
 import app.models
 
-# Create missing tables on startup. Existing tables are not dropped or migrated.
+# Create missing tables at startup. Existing tables are not dropped or migrated.
 Base.metadata.create_all(bind=engine)
 
 app = FastAPI(
@@ -27,8 +27,7 @@ app = FastAPI(
     version="1.0.0"
 )
 app.include_router(attendance_router)
-# Test-data endpoints are intentionally not mounted: they create accounts
-# without authentication and must never be exposed by the application.
+# Test-data endpoints are deliberately not mounted in the application.
 app.include_router(students_router)
 app.include_router(auth_router)
 app.include_router(student_router)
@@ -43,13 +42,9 @@ app.include_router(agent_router)
 
 @app.get("/")
 def root():
-    return {
-        "message": "Agentic College Management API is running"
-    }
+    return {"message": "Agentic College Management API is running"}
 
 
 @app.get("/health")
 def health():
-    return {
-        "status": "healthy"
-    }
+    return {"status": "healthy"}
