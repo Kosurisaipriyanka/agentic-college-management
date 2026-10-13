@@ -3,6 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:speech_to_text/speech_to_text.dart' as stt;
+import 'package:record/record.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:audioplayers/audioplayers.dart';
 import 'api_service.dart';
 import 'hod_tools.dart';
 
@@ -81,6 +84,12 @@ class _DashboardPageState extends State<DashboardPage> {
   bool messagesLoading = false;
   final speech = stt.SpeechToText();
   bool listening = false;
+  final recorder = AudioRecorder();
+  final player = AudioPlayer();
+  String? recordedVoicePath;
+  bool recordingVoice = false;
+  bool voiceLoading = false;
+  List<Map<String, dynamic>> receivedVoiceMessages = [];
 
   String get endpoint {
     if (widget.role == 'student') return '/student/dashboard';
@@ -92,7 +101,7 @@ class _DashboardPageState extends State<DashboardPage> {
   @override
   void initState() { super.initState(); load(); }
   @override
-  void dispose() { studentId.dispose(); parentId.dispose(); caption.dispose(); messageReceiver.dispose(); messageText.dispose(); super.dispose(); }
+  void dispose() { studentId.dispose(); parentId.dispose(); caption.dispose(); messageReceiver.dispose(); messageText.dispose(); recorder.dispose(); player.dispose(); super.dispose(); }
   Future<void> load() async {
     setState(() { loading = true; error = ''; });
     try { final d = await ApiService.instance.getJson(endpoint); if (mounted) setState(() => data = d); }
@@ -273,6 +282,88 @@ class _DashboardPageState extends State<DashboardPage> {
     ]));
   }
 
+
+  Future<void> startVoiceRecording() async {
+    try {
+      if (!await recorder.hasPermission()) { notice('Microphone permission is required.'); return; }
+      final directory = await getTemporaryDirectory();
+      recordedVoicePath = directory.path + '/voice_' + DateTime.now().millisecondsSinceEpoch.toString() + '.m4a';
+      await recorder.start(const RecordConfig(encoder: AudioEncoder.aacLc), path: recordedVoicePath!);
+      setState(() => recordingVoice = true);
+    } catch (e) { notice('Could not start recording: ' + e.toString()); }
+  }
+  Future<void> stopVoiceRecording() async {
+    try {
+      final path = await recorder.stop();
+      setState(() { recordingVoice = false; recordedVoicePath = path ?? recordedVoicePath; });
+      notice(recordedVoicePath == null ? 'Recording was not saved.' : 'Voice recording ready to send.');
+    } catch (e) { notice('Could not stop recording: ' + e.toString()); }
+  }
+  Future<void> sendVoiceRecording() async {
+    if (messageReceiver.text.trim().isEmpty || recordedVoicePath == null) {
+      notice('Enter recipient user ID and record a voice message first.'); return;
+    }
+    try {
+      await ApiService.instance.uploadVoice(messageReceiver.text.trim(), File(recordedVoicePath!));
+      setState(() => recordedVoicePath = null);
+      notice('Voice message sent.');
+    } catch (e) { notice(e.toString().replaceFirst('Exception: ', '')); }
+  }
+  Future<void> loadVoiceMessages() async {
+    setState(() => voiceLoading = true);
+    try {
+      final result = await ApiService.instance.getJson('/voice-messages/received');
+      final raw = result['messages'];
+      if (mounted) setState(() => receivedVoiceMessages = raw is List
+        ? raw.whereType<Map>().map((m) => Map<String, dynamic>.from(m)).toList()
+        : []);
+    } catch (e) { notice(e.toString().replaceFirst('Exception: ', '')); }
+    finally { if (mounted) setState(() => voiceLoading = false); }
+  }
+  Future<void> playVoice(Map<String, dynamic> voice) async {
+    try {
+      final url = (voice['audio_url'] ?? '').toString();
+      if (url.isEmpty) { notice('Audio URL is missing.'); return; }
+      final bytes = await ApiService.instance.getBytes(url);
+      await player.play(BytesSource(bytes));
+    } catch (e) { notice(e.toString().replaceFirst('Exception: ', '')); }
+  }
+  Future<void> transcribeVoice(Map<String, dynamic> voice) async {
+    final id = voice['voice_message_id'];
+    if (id == null) return;
+    try {
+      await ApiService.instance.postJson('/voice-messages/' + id.toString() + '/transcribe?language=te', {});
+      await loadVoiceMessages();
+      notice('Telugu transcription completed. Please review the transcript.');
+    } catch (e) { notice(e.toString().replaceFirst('Exception: ', '')); }
+  }
+  Widget voiceMessagesWidget() {
+    if (widget.role != 'parent' && widget.role != 'counsellor') return const SizedBox.shrink();
+    return Card(child: ExpansionTile(title: const Text('Voice messages'), subtitle: const Text('Record, send, play, or transcribe Telugu voice notes'), children: [
+      Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          Expanded(child: OutlinedButton.icon(onPressed: recordingVoice ? stopVoiceRecording : startVoiceRecording,
+            icon: Icon(recordingVoice ? Icons.stop : Icons.mic), label: Text(recordingVoice ? 'Stop recording' : 'Start recording'))),
+          const SizedBox(width: 8),
+          Expanded(child: FilledButton.icon(onPressed: recordedVoicePath == null ? null : sendVoiceRecording,
+            icon: const Icon(Icons.send), label: const Text('Send voice')))
+        ]),
+        if (recordedVoicePath != null) Text('Recording ready: ' + recordedVoicePath!.split(Platform.pathSeparator).last),
+        OutlinedButton.icon(onPressed: voiceLoading ? null : loadVoiceMessages,
+          icon: const Icon(Icons.refresh), label: Text(voiceLoading ? 'Loading…' : 'Refresh received voice')),
+        ...receivedVoiceMessages.map((voice) => ListTile(
+          leading: const Icon(Icons.audio_file),
+          title: Text((voice['sender_user_id'] ?? 'Sender').toString()),
+          subtitle: Text((voice['transcript'] ?? 'No transcript yet').toString()),
+          trailing: Wrap(spacing: 2, children: [
+            IconButton(tooltip: 'Play voice', onPressed: () => playVoice(voice), icon: const Icon(Icons.play_arrow)),
+            IconButton(tooltip: 'Transcribe Telugu', onPressed: () => transcribeVoice(voice), icon: const Icon(Icons.translate))
+          ])
+        ))
+      ]))
+    ]));
+  }
+
   Widget messagingComposer() {
     if (widget.role != 'parent' && widget.role != 'counsellor') return const SizedBox.shrink();
     return Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -320,6 +411,7 @@ class _DashboardPageState extends State<DashboardPage> {
         if (widget.role == 'hod') const HodTools(),
         imageComposer(),
         messageInbox(),
+        voiceMessagesWidget(),
         messagingComposer(),
 
         const SizedBox(height: 12), const Text('Green ≥85% · Amber 75–84.99% · Red <75%', textAlign: TextAlign.center)
