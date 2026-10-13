@@ -1,0 +1,196 @@
+import 'dart:io';
+import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:speech_to_text/speech_to_text.dart' as stt;
+import 'api_service.dart';
+
+void main() => runApp(const CollegeApp());
+
+class CollegeApp extends StatelessWidget {
+  const CollegeApp({super.key});
+  @override
+  Widget build(BuildContext context) => MaterialApp(
+    title: 'Agentic College Management',
+    debugShowCheckedModeBanner: false,
+    theme: ThemeData(colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF2457C5)), useMaterial3: true),
+    home: const LoginPage());
+}
+
+class LoginPage extends StatefulWidget {
+  const LoginPage({super.key});
+  @override
+  State<LoginPage> createState() => _LoginPageState();
+}
+class _LoginPageState extends State<LoginPage> {
+  final id = TextEditingController();
+  final password = TextEditingController();
+  bool loading = false;
+  String error = '';
+  Future<void> login() async {
+    setState(() { loading = true; error = ''; });
+    try {
+      final result = await ApiService.instance.login(id.text.trim(), password.text);
+      if (!mounted) return;
+      Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => DashboardPage(
+        role: (result['role'] as String).toLowerCase(), userId: id.text.trim())));
+    } catch (e) { if (mounted) setState(() => error = e.toString().replaceFirst('Exception: ', '')); }
+    finally { if (mounted) setState(() => loading = false); }
+  }
+  @override
+  void dispose() { id.dispose(); password.dispose(); super.dispose(); }
+  @override
+  Widget build(BuildContext context) => Scaffold(body: Center(child: ConstrainedBox(
+    constraints: const BoxConstraints(maxWidth: 430), child: SingleChildScrollView(padding: const EdgeInsets.all(24),
+    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      const Icon(Icons.school, size: 68, color: Color(0xFF2457C5)),
+      Text('College Management', style: Theme.of(context).textTheme.headlineMedium, textAlign: TextAlign.center),
+      const SizedBox(height: 8), const Text('Sign in with your college account.', textAlign: TextAlign.center),
+      const SizedBox(height: 28),
+      TextField(controller: id, decoration: const InputDecoration(labelText: 'User ID', border: OutlineInputBorder())),
+      const SizedBox(height: 12),
+      TextField(controller: password, obscureText: true, decoration: const InputDecoration(labelText: 'Password', border: OutlineInputBorder()), onSubmitted: (_) => login()),
+      if (error.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 12), child: Text(error, style: const TextStyle(color: Colors.red))),
+      const SizedBox(height: 16),
+      FilledButton(onPressed: loading ? null : login, child: Text(loading ? 'Signing in…' : 'Sign in')),
+      const SizedBox(height: 10), const Text('If you cannot sign in, ask the college administrator to provision your account.', textAlign: TextAlign.center)
+    ])))));
+}
+
+class DashboardPage extends StatefulWidget {
+  final String role;
+  final String userId;
+  const DashboardPage({super.key, required this.role, required this.userId});
+  @override
+  State<DashboardPage> createState() => _DashboardPageState();
+}
+class _DashboardPageState extends State<DashboardPage> {
+  Map<String, dynamic>? data;
+  bool loading = true;
+  String error = '';
+  final studentId = TextEditingController();
+  final parentId = TextEditingController();
+  final caption = TextEditingController();
+  File? image;
+  final speech = stt.SpeechToText();
+  bool listening = false;
+
+  String get endpoint {
+    if (widget.role == 'student') return '/student/dashboard';
+    if (widget.role == 'parent') return '/parent/dashboard';
+    if (widget.role == 'counsellor') return '/counsellor/dashboard';
+    if (widget.role == 'hod') return '/hod/dashboard';
+    return '/auth/me';
+  }
+  @override
+  void initState() { super.initState(); load(); }
+  @override
+  void dispose() { studentId.dispose(); parentId.dispose(); caption.dispose(); super.dispose(); }
+  Future<void> load() async {
+    setState(() { loading = true; error = ''; });
+    try { final d = await ApiService.instance.getJson(endpoint); if (mounted) setState(() => data = d); }
+    catch (e) { if (mounted) setState(() => error = e.toString().replaceFirst('Exception: ', '')); }
+    finally { if (mounted) setState(() => loading = false); }
+  }
+  Future<void> logout() async {
+    await ApiService.instance.logout();
+    if (mounted) Navigator.pushAndRemoveUntil(context, MaterialPageRoute(builder: (_) => const LoginPage()), (_) => false);
+  }
+  void notice(String s) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(s))); }
+  Future<void> chooseImage() async {
+    final picked = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 85);
+    if (picked != null && mounted) setState(() => image = File(picked.path));
+  }
+  Future<void> sendImage() async {
+    if (image == null || parentId.text.trim().isEmpty || studentId.text.trim().isEmpty) {
+      notice('Enter the student ID and parent user ID, then choose an image.'); return;
+    }
+    try {
+      await ApiService.instance.sendImage(parentId.text.trim(), studentId.text.trim(), image!, caption.text.trim());
+      setState(() => image = null); notice('Image sent successfully.');
+    } catch (e) { notice(e.toString().replaceFirst('Exception: ', '')); }
+  }
+  Future<void> speechInput() async {
+    final available = await speech.initialize();
+    if (!available) { notice('Speech recognition is not available on this device.'); return; }
+    setState(() => listening = true);
+    await speech.listen(localeId: 'te_IN', onResult: (r) => setState(() => caption.text = r.recognizedWords));
+  }
+  Widget creditCard() {
+    final value = data?['credits'];
+    if (value is! Map) return const SizedBox.shrink();
+    if (value['status'] != 'VERIFIED') return const Card(child: ListTile(leading: Icon(Icons.info_outline), title: Text('Degree credits pending verification'), subtitle: Text('The college must verify your program and completed credits.')));
+    final p = ((value['progress_percentage'] as num).toDouble() / 100).clamp(0.0, 1.0);
+    return Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text('Degree credit progress · ' + value['program_type'].toString(), style: Theme.of(context).textTheme.titleMedium),
+      const SizedBox(height: 8), LinearProgressIndicator(value: p),
+      const SizedBox(height: 8), Text(value['completed_credits'].toString() + ' / ' + value['required_credits'].toString() + ' credits · ' + value['remaining_credits'].toString() + ' remaining')
+    ])));
+  }
+  Widget attendanceCards() {
+    final raw = data?['subjects'];
+    if (raw is! List) return const SizedBox.shrink();
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text('Subject-wise attendance', style: Theme.of(context).textTheme.titleLarge),
+      ...raw.whereType<Map>().map((item) {
+        final s = Map<String, dynamic>.from(item);
+        final p = (s['attendance_percentage'] as num?)?.toDouble() ?? 0;
+        final color = p >= 85 ? Colors.green : p >= 75 ? Colors.orange : Colors.red;
+        return Card(child: ListTile(
+          leading: Icon(Icons.menu_book, color: color),
+          title: Text((s['subject_name'] ?? s['subject_code'] ?? 'Subject').toString()),
+          subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(p.toStringAsFixed(1) + '% · ' + (s['status'] ?? '').toString()),
+            const SizedBox(height: 5), LinearProgressIndicator(value: (p / 100).clamp(0.0, 1.0), color: color)
+          ])));
+      })
+    ]);
+  }
+  Widget imageComposer() {
+    if (widget.role != 'hod' && widget.role != 'counsellor') return const SizedBox.shrink();
+    return Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text('Send image to parent', style: Theme.of(context).textTheme.titleLarge),
+      const SizedBox(height: 8),
+      TextField(controller: studentId, decoration: const InputDecoration(labelText: 'Student registration number', border: OutlineInputBorder())),
+      const SizedBox(height: 8),
+      TextField(controller: parentId, decoration: const InputDecoration(labelText: 'Parent user ID (PAR_registration number)', border: OutlineInputBorder())),
+      const SizedBox(height: 8),
+      TextField(controller: caption, maxLines: 2, decoration: InputDecoration(labelText: 'Caption', border: const OutlineInputBorder(), suffixIcon: IconButton(
+        tooltip: 'Speak Telugu caption', onPressed: listening ? () async { await speech.stop(); setState(() => listening = false); } : speechInput,
+        icon: Icon(listening ? Icons.mic : Icons.mic_none)))),
+      const SizedBox(height: 8),
+      Row(children: [OutlinedButton.icon(onPressed: chooseImage, icon: const Icon(Icons.image), label: const Text('Choose image')), const SizedBox(width: 8), Expanded(child: Text(image?.path.split(Platform.pathSeparator).last ?? 'No image selected', overflow: TextOverflow.ellipsis))]),
+      if (image != null) Padding(padding: const EdgeInsets.all(8), child: Image.file(image!, height: 130)),
+      FilledButton.icon(onPressed: sendImage, icon: const Icon(Icons.send), label: const Text('Send image'))
+    ])));
+  }
+  Widget staffList() {
+    final key = widget.role == 'hod' ? 'students' : 'students';
+    final raw = data?[key];
+    if (raw is! List) return const SizedBox.shrink();
+    return ExpansionTile(title: Text(widget.role == 'hod' ? 'IoT students' : 'Assigned students'), children: raw.whereType<Map>().map((e) {
+      final s = Map<String, dynamic>.from(e);
+      return ListTile(title: Text((s['name'] ?? 'Student').toString() + ' · ' + (s['student_id'] ?? '').toString()),
+        subtitle: Text(widget.role == 'hod' ? 'Year ' + (s['year'] ?? '-').toString() : 'Attendance ' + (s['overall_attendance'] ?? 0).toString() + '%'));
+    }).toList());
+  }
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: Text(widget.role.toUpperCase() + ' dashboard'), actions: [
+      IconButton(onPressed: load, icon: const Icon(Icons.refresh)), IconButton(onPressed: logout, icon: const Icon(Icons.logout))
+    ]),
+    body: loading ? const Center(child: CircularProgressIndicator()) : error.isNotEmpty
+      ? Center(child: Padding(padding: const EdgeInsets.all(24), child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Text(error, textAlign: TextAlign.center), const SizedBox(height: 12), FilledButton(onPressed: load, child: const Text('Try again'))
+      ])))
+      : RefreshIndicator(onRefresh: load, child: ListView(padding: const EdgeInsets.all(16), children: [
+        Card(child: ListTile(leading: const Icon(Icons.account_circle, size: 38), title: Text((data?['name'] ?? data?['student_name'] ?? data?['hod'] ?? data?['counsellor'] ?? widget.userId).toString()),
+          subtitle: Text('Account: ' + widget.userId + (data?['student_id'] == null ? '' : ' · Registration: ' + data!['student_id'].toString())))),
+        if (data?['overall_attendance'] is num) Card(child: ListTile(leading: const Icon(Icons.fact_check), title: const Text('Overall attendance'), subtitle: Text((data!['overall_attendance'] as num).toStringAsFixed(2) + '% · ' + (data?['overall_status'] ?? '').toString()))),
+        creditCard(), attendanceCards(),
+        if (widget.role == 'hod' || widget.role == 'counsellor') staffList(),
+        if (widget.role == 'hod') Card(child: ListTile(title: const Text('Students below 75%'), trailing: Text(((data?['risk_students'] as List?)?.length ?? 0).toString()))),
+        imageComposer(),
+        if (widget.role == 'parent') const Card(child: ListTile(leading: Icon(Icons.mic), title: Text('Parent messaging'), subtitle: Text('Attendance and credit progress are available. Secure messaging and voice recording UI need the next integration pass.'))),
+        const SizedBox(height: 12), const Text('Green ≥85% · Amber 75–84.99% · Red <75%', textAlign: TextAlign.center)
+      ])));
+}
