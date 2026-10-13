@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:speech_to_text/speech_to_text.dart' as stt;
 import 'api_service.dart';
 
@@ -73,6 +74,7 @@ class _DashboardPageState extends State<DashboardPage> {
   final messageReceiver = TextEditingController();
   final messageText = TextEditingController();
   File? image;
+  String importReport = '';
   final speech = stt.SpeechToText();
   bool listening = false;
 
@@ -102,6 +104,23 @@ class _DashboardPageState extends State<DashboardPage> {
     final picked = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 85);
     if (picked != null && mounted) setState(() => image = File(picked.path));
   }
+
+  Future<void> uploadAttendance() async {
+    final picked = await FilePicker.platform.pickFiles(type: FileType.custom, allowedExtensions: ['csv', 'xlsx']);
+    if (picked == null || picked.files.single.path == null) return;
+    try {
+      final result = await ApiService.instance.uploadAttendance(File(picked.files.single.path!));
+      final errors = (result['errors'] as List?)?.length ?? 0;
+      setState(() => importReport = 'Rows: ' + (result['total_rows'] ?? 0).toString() +
+        ' · Created: ' + (result['created'] ?? 0).toString() +
+        ' · Updated: ' + (result['updated'] ?? 0).toString() +
+        ' · Skipped: ' + (result['skipped'] ?? 0).toString() +
+        ' · Error details: ' + errors.toString());
+      notice('Attendance import finished.');
+      await load();
+    } catch (e) { notice(e.toString().replaceFirst('Exception: ', '')); }
+  }
+
   Future<void> sendImage() async {
     if (image == null || parentId.text.trim().isEmpty || studentId.text.trim().isEmpty) {
       notice('Enter the student ID and parent user ID, then choose an image.'); return;
@@ -147,6 +166,18 @@ class _DashboardPageState extends State<DashboardPage> {
       })
     ]);
   }
+
+  Widget attendanceImporter() {
+    if (widget.role != 'hod') return const SizedBox.shrink();
+    return Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text('Import ERP attendance', style: Theme.of(context).textTheme.titleLarge),
+      const SizedBox(height: 8),
+      const Text('Choose one course CSV or XLSX file downloaded from the ERP. Review the report after import.'),
+      FilledButton.icon(onPressed: uploadAttendance, icon: const Icon(Icons.upload_file), label: const Text('Upload attendance file')),
+      if (importReport.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Text(importReport))
+    ])));
+  }
+
   Widget imageComposer() {
     if (widget.role != 'hod' && widget.role != 'counsellor') return const SizedBox.shrink();
     return Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -221,6 +252,7 @@ class _DashboardPageState extends State<DashboardPage> {
         creditCard(), attendanceCards(),
         if (widget.role == 'hod' || widget.role == 'counsellor') staffList(),
         if (widget.role == 'hod') Card(child: ListTile(title: const Text('Students below 75%'), trailing: Text(((data?['risk_students'] as List?)?.length ?? 0).toString()))),
+        attendanceImporter(),
         imageComposer(),
         messagingComposer(),
 
