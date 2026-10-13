@@ -7,20 +7,19 @@ from app.models.parent import Parent
 from app.models.counsellor import Counsellor
 from app.models.attendance import Attendance
 from app.routes.attendance import router as attendance_router
-from app.routes.test_data import router as test_data_router
 from app.routes.students import router as students_router
 from app.routes.auth import router as auth_router
 from app.routes.student import router as student_router
 from app.routes.parent import router as parent_router
 from app.routes.counsellor import router as counsellor_router
 from app.routes.counselling import router as counselling_router
-from app.routes.message import router as message_router	
+from app.routes.message import router as message_router
 from app.routes.hod import router as hod_router
 from app.routes import voice_message
 from app.routes.agent_workflow import router as agent_router
-from app.database import Base, engine
 import app.models
 
+# Create missing tables on startup. Existing tables are not dropped or migrated.
 Base.metadata.create_all(bind=engine)
 
 app = FastAPI(
@@ -28,7 +27,8 @@ app = FastAPI(
     version="1.0.0"
 )
 app.include_router(attendance_router)
-app.include_router(test_data_router)
+# Test-data endpoints are intentionally not mounted: they create accounts
+# without authentication and must never be exposed by the application.
 app.include_router(students_router)
 app.include_router(auth_router)
 app.include_router(student_router)
