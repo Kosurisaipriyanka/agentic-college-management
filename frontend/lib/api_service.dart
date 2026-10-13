@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 
@@ -66,6 +67,25 @@ class ApiService {
     req.headers['Authorization'] = 'Bearer ' + _token!;
     req.files.add(await http.MultipartFile.fromPath('file', file.path));
     return _decode(await http.Response.fromStream(await req.send()));
+  }
+
+
+  Future<Map<String, dynamic>> uploadVoice(String receiver, File audio) async {
+    _token ??= await storage.read(key: 'access_token');
+    if (_token == null) throw Exception('Please sign in.');
+    final req = http.MultipartRequest('POST', Uri.parse(baseUrl + '/voice-messages/upload'));
+    req.headers['Authorization'] = 'Bearer ' + _token!;
+    req.fields['receiver_user_id'] = receiver;
+    req.files.add(await http.MultipartFile.fromPath('audio_file', audio.path));
+    return _decode(await http.Response.fromStream(await req.send()));
+  }
+
+  Future<Uint8List> getBytes(String path) async {
+    _token ??= await storage.read(key: 'access_token');
+    if (_token == null) throw Exception('Please sign in.');
+    final response = await http.get(Uri.parse(baseUrl + path), headers: {'Authorization': 'Bearer ' + _token!});
+    if (response.statusCode < 200 || response.statusCode >= 300) throw Exception('Could not load audio.');
+    return response.bodyBytes;
   }
 
   Future<Map<String, dynamic>> sendImage(String receiver, String studentId, File image, String caption) async {
