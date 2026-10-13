@@ -76,6 +76,7 @@ class _DashboardPageState extends State<DashboardPage> {
   final messageText = TextEditingController();
   File? image;
   String importReport = '';
+  String rosterReport = '';
   final speech = stt.SpeechToText();
   bool listening = false;
 
@@ -111,12 +112,13 @@ class _DashboardPageState extends State<DashboardPage> {
     if (picked == null || picked.files.single.path == null) return;
     try {
       final result = await ApiService.instance.uploadAttendance(File(picked.files.single.path!));
-      final errors = (result['errors'] as List?)?.length ?? 0;
-      setState(() => importReport = 'Rows: ' + (result['total_rows'] ?? 0).toString() +
+      final errors = (result['errors'] as List?)?.map((e) => e.toString()).take(5).join('\n') ?? '';
+      setState(() => importReport = 'File: ' + (result['filename'] ?? '').toString() +
+        '\nRows: ' + (result['total_rows'] ?? 0).toString() +
         ' · Created: ' + (result['created'] ?? 0).toString() +
         ' · Updated: ' + (result['updated'] ?? 0).toString() +
         ' · Skipped: ' + (result['skipped'] ?? 0).toString() +
-        ' · Error details: ' + errors.toString());
+        (errors.isEmpty ? '' : '\nFirst row errors:\n' + errors));
       notice('Attendance import finished.');
       await load();
     } catch (e) { notice(e.toString().replaceFirst('Exception: ', '')); }
@@ -174,11 +176,13 @@ class _DashboardPageState extends State<DashboardPage> {
     if (picked == null || picked.files.single.path == null) return;
     try {
       final result = await ApiService.instance.uploadRoster(endpoint, File(picked.files.single.path!));
-      final errors = (result['errors'] as List?)?.length ?? 0;
-      notice('Import complete. Created: ' + (result['created'] ?? 0).toString() +
-        ', updated: ' + (result['updated'] ?? 0).toString() +
-        ', skipped: ' + (result['skipped'] ?? 0).toString() +
-        ', row errors: ' + errors.toString());
+      final errors = (result['errors'] as List?)?.map((e) => e.toString()).take(5).join('\n') ?? '';
+      setState(() => rosterReport = 'File: ' + (result['filename'] ?? '').toString() +
+        '\nRows: ' + (result['total_rows'] ?? 0).toString() +
+        ' · Created: ' + (result['created'] ?? 0).toString() +
+        ' · Updated: ' + (result['updated'] ?? 0).toString() +
+        ' · Skipped: ' + (result['skipped'] ?? 0).toString() +
+        (errors.isEmpty ? '' : '\nFirst row errors:\n' + errors));
       await load();
     } catch (e) { notice(e.toString().replaceFirst('Exception: ', '')); }
   }
@@ -202,7 +206,8 @@ class _DashboardPageState extends State<DashboardPage> {
       const SizedBox(height: 8),
       const Text('Choose one course CSV or XLSX file downloaded from the ERP. Review the report after import.'),
       FilledButton.icon(onPressed: uploadAttendance, icon: const Icon(Icons.upload_file), label: const Text('Upload attendance file')),
-      if (importReport.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Text(importReport))
+      if (importReport.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Text(importReport)),
+      if (rosterReport.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Text(rosterReport))
     ])));
   }
 
