@@ -51,23 +51,14 @@ def login(data: LoginRequest):
             )
 
         stored_password = user.password_hash or ""
-
-        # Support existing plaintext accounts temporarily.
-        # New or migrated accounts should store bcrypt hashes.
-        if stored_password.startswith("$2"):
-            password_valid = pwd_context.verify(
-                data.password,
-                stored_password
+        # Authentication accepts only bcrypt hashes; plaintext legacy passwords
+        # must be reset by an administrator rather than silently accepted.
+        if not stored_password.startswith("$2"):
+            raise HTTPException(
+                status_code=401,
+                detail="This account needs a password reset. Contact the college administrator."
             )
-        else:
-            password_valid = stored_password == data.password
-
-            # Upgrade a valid plaintext password to a hash.
-            if password_valid:
-                user.password_hash = pwd_context.hash(
-                    data.password
-                )
-                db.commit()
+        password_valid = pwd_context.verify(data.password, stored_password)
 
         if not password_valid:
             raise HTTPException(
