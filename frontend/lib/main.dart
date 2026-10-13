@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:speech_to_text/speech_to_text.dart' as stt;
 import 'api_service.dart';
 import 'hod_tools.dart';
@@ -168,6 +169,33 @@ class _DashboardPageState extends State<DashboardPage> {
     ]);
   }
 
+
+  Future<void> uploadRoster(String endpoint) async {
+    final picked = await FilePicker.platform.pickFiles(type: FileType.custom, allowedExtensions: ['csv', 'xlsx']);
+    if (picked == null || picked.files.single.path == null) return;
+    try {
+      final result = await ApiService.instance.uploadRoster(endpoint, File(picked.files.single.path!));
+      final errors = (result['errors'] as List?)?.length ?? 0;
+      notice('Import complete. Created: ' + (result['created'] ?? 0).toString() +
+        ', updated: ' + (result['updated'] ?? 0).toString() +
+        ', skipped: ' + (result['skipped'] ?? 0).toString() +
+        ', row errors: ' + errors.toString());
+      await load();
+    } catch (e) { notice(e.toString().replaceFirst('Exception: ', '')); }
+  }
+  Widget rosterImporter() {
+    if (widget.role != 'hod') return const SizedBox.shrink();
+    return Card(child: ExpansionTile(title: const Text('Import student and subject rosters'), children: [
+      Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        const Text('Student file columns: student_uni_id, name, year. New accounts are locked until passwords are set by the HOD.'),
+        OutlinedButton.icon(onPressed: () => uploadRoster('/hod/import-students'), icon: const Icon(Icons.people), label: const Text('Import student roster')),
+        const SizedBox(height: 8),
+        const Text('Subject file columns: coursecode, course_name, year. Use verified course names from the ERP.'),
+        OutlinedButton.icon(onPressed: () => uploadRoster('/hod/import-subjects'), icon: const Icon(Icons.menu_book), label: const Text('Import subject roster')),
+      ]))
+    ]));
+  }
+
   Widget attendanceImporter() {
     if (widget.role != 'hod') return const SizedBox.shrink();
     return Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -253,6 +281,7 @@ class _DashboardPageState extends State<DashboardPage> {
         creditCard(), attendanceCards(),
         if (widget.role == 'hod' || widget.role == 'counsellor') staffList(),
         if (widget.role == 'hod') Card(child: ListTile(title: const Text('Students below 75%'), trailing: Text(((data?['risk_students'] as List?)?.length ?? 0).toString()))),
+        rosterImporter(),
         attendanceImporter(),
         if (widget.role == 'hod') const HodTools(),
         imageComposer(),
