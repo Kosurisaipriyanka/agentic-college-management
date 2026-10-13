@@ -353,7 +353,11 @@ async def send_image_message(
 def get_image_message(image_message_id: int, current_user=Depends(get_current_user)):
     db = SessionLocal()
     try:
-        user = get_allowed_current_user(db, current_user)
+        user = get_user(db, current_user["user_id"])
+        if not user or user.role != current_user["role"]:
+            raise HTTPException(status_code=401, detail="User account not found or role mismatch")
+        if user.role not in {"hod", "counsellor", "parent"}:
+            raise HTTPException(status_code=403, detail="Access denied")
         record = db.query(ImageMessage).filter(ImageMessage.id == image_message_id).first()
         if not record:
             raise HTTPException(status_code=404, detail="Image message not found")
