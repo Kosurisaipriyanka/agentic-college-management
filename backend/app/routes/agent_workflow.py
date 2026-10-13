@@ -5,6 +5,7 @@ from app.models.student import Student
 from app.models.user import User
 from app.models.counsellor import Counsellor
 from app.models.parent import Parent
+from app.models.student_counsellor_assignment import StudentCounsellorAssignment
 from app.agents.attendance_agent import build_attendance_summary, draft_parent_message
 from app.utils.auth_utils import get_current_user
 
@@ -33,9 +34,13 @@ def authorized_student(db: Session, registration_number: str, actor: dict):
             return student
     if role == "counsellor" and actor_user:
         counsellor = db.query(Counsellor).filter(Counsellor.user_id == actor_user.id).first()
-        # Fail closed unless a real student-to-counsellor assignment field exists.
-        if counsellor and hasattr(student, "counsellor_id") and student.counsellor_id == counsellor.id:
-            return student
+        if counsellor:
+            assignment = db.query(StudentCounsellorAssignment).filter(
+                StudentCounsellorAssignment.student_id == student.id,
+                StudentCounsellorAssignment.counsellor_id == counsellor.id
+            ).first()
+            if assignment:
+                return student
     raise HTTPException(status_code=403, detail="Access denied")
 
 @router.get("/attendance/{registration_number}")
