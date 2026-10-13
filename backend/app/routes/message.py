@@ -272,7 +272,9 @@ async def send_image_message(
     db = SessionLocal()
     saved_path = None
     try:
-        sender = get_allowed_current_user(db, current_user)
+        sender = get_user(db, current_user["user_id"])
+        if not sender or sender.role != current_user["role"]:
+            raise HTTPException(status_code=401, detail="User account not found or role mismatch")
         if sender.role not in {"hod", "counsellor"}:
             raise HTTPException(status_code=403, detail="Only HOD or counsellor can send image messages")
         receiver = get_user(db, receiver_user_id)
