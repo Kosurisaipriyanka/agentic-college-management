@@ -20,6 +20,7 @@ router = APIRouter(
 )
 
 UPLOAD_DIR = "uploads"
+MAX_UPLOAD_BYTES = 10 * 1024 * 1024  # 10 MiB
 os.makedirs(UPLOAD_DIR, exist_ok=True)
 
 REQUIRED_COLUMNS = [
@@ -124,6 +125,11 @@ async def upload_attendance(
                 status_code=400,
                 detail="The uploaded file is empty"
             )
+        if len(content) > MAX_UPLOAD_BYTES:
+            raise HTTPException(
+                status_code=413,
+                detail="File is too large; maximum upload size is 10 MiB"
+            )
 
         with open(file_path, "wb") as buffer:
             buffer.write(content)
@@ -163,6 +169,9 @@ async def upload_attendance(
         # Create an import history record.
         sync = AttendanceSync(
             filename=original_filename,
+            uploaded_by=db.query(__import__("app.models.user", fromlist=["User"]).User).filter(
+                __import__("app.models.user", fromlist=["User"]).User.user_id == current_user["user_id"]
+            ).with_entities(__import__("app.models.user", fromlist=["User"]).User.id).scalar(),
             total_records=len(df),
             created_records=0,
             updated_records=0,
