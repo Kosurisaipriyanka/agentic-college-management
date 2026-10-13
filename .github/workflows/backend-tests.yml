@@ -1,0 +1,24 @@
+name: Backend tests
+
+on:
+  push:
+    branches: [priyanka-backend, agentic-project-completion]
+  pull_request:
+    branches: [priyanka-backend]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -r requirements.txt
+      - name: Run tests
+        env:
+          JWT_SECRET_KEY: ci-only-test-secret-not-for-production
+        run: pytest -q
