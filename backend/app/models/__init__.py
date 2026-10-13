@@ -10,3 +10,4 @@ from app.models.counselling import CounsellingRecord
 from app.models.message import Message
 from app.models.voice_message import VoiceMessage
 from app.models.attendance_sync import AttendanceSync
+from app.models.student_counsellor_assignment import StudentCounsellorAssignment
