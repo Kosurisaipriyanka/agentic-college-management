@@ -41,7 +41,7 @@ Install Ollama separately and pull the model configured in `.env` (default `qwen
 
 ## Important
 - Existing SQLite databases are not automatically migrated by `create_all`. Back up the database before changing models.
-- The `/test-data` router is intentionally not mounted because its account-creation endpoints are for development only.
+- The `/test-data` and legacy `/students/import` routers are intentionally not mounted; they are not safe for real account provisioning.
 - Counsellors see only explicitly assigned students. A HOD must create these assignments before counsellor dashboards, counselling records, and agent workflows can access a student.
 - Credit progress stays `PENDING_VERIFICATION` until the HOD saves a verified program type and completed-credit total.
 - Configure and test production secrets, HTTPS, uploads, account provisioning and access rules before deployment.
