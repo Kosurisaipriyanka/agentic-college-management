@@ -70,6 +70,8 @@ class _DashboardPageState extends State<DashboardPage> {
   final studentId = TextEditingController();
   final parentId = TextEditingController();
   final caption = TextEditingController();
+  final messageReceiver = TextEditingController();
+  final messageText = TextEditingController();
   File? image;
   final speech = stt.SpeechToText();
   bool listening = false;
@@ -84,7 +86,7 @@ class _DashboardPageState extends State<DashboardPage> {
   @override
   void initState() { super.initState(); load(); }
   @override
-  void dispose() { studentId.dispose(); parentId.dispose(); caption.dispose(); super.dispose(); }
+  void dispose() { studentId.dispose(); parentId.dispose(); caption.dispose(); messageReceiver.dispose(); messageText.dispose(); super.dispose(); }
   Future<void> load() async {
     setState(() { loading = true; error = ''; });
     try { final d = await ApiService.instance.getJson(endpoint); if (mounted) setState(() => data = d); }
@@ -163,6 +165,36 @@ class _DashboardPageState extends State<DashboardPage> {
       FilledButton.icon(onPressed: sendImage, icon: const Icon(Icons.send), label: const Text('Send image'))
     ])));
   }
+
+  Future<void> sendTextMessage() async {
+    if (messageReceiver.text.trim().isEmpty || messageText.text.trim().isEmpty) {
+      notice('Enter the recipient user ID and a message.'); return;
+    }
+    try {
+      await ApiService.instance.postJson('/messages/send', {
+        'receiver_user_id': messageReceiver.text.trim(),
+        'message': messageText.text.trim()
+      });
+      messageText.clear();
+      notice('Message sent.');
+    } catch (e) { notice(e.toString().replaceFirst('Exception: ', '')); }
+  }
+  Widget messagingComposer() {
+    if (widget.role != 'parent' && widget.role != 'counsellor') return const SizedBox.shrink();
+    return Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text('Messages', style: Theme.of(context).textTheme.titleLarge),
+      const SizedBox(height: 8),
+      TextField(controller: messageReceiver, decoration: const InputDecoration(labelText: 'Recipient user ID', border: OutlineInputBorder())),
+      const SizedBox(height: 8),
+      TextField(controller: messageText, maxLines: 4, decoration: InputDecoration(labelText: 'Type your message', border: const OutlineInputBorder(),
+        suffixIcon: IconButton(tooltip: 'Speak Telugu message', onPressed: listening ? () async { await speech.stop(); setState(() => listening = false); } : speechInput, icon: Icon(listening ? Icons.mic : Icons.mic_none)))),
+      const SizedBox(height: 8),
+      FilledButton.icon(onPressed: sendTextMessage, icon: const Icon(Icons.send), label: const Text('Send message')),
+      const SizedBox(height: 4),
+      const Text('Speech input uses Telugu (India). Your device must support speech recognition.')
+    ])));
+  }
+
   Widget staffList() {
     final key = widget.role == 'hod' ? 'students' : 'students';
     final raw = data?[key];
@@ -190,7 +222,8 @@ class _DashboardPageState extends State<DashboardPage> {
         if (widget.role == 'hod' || widget.role == 'counsellor') staffList(),
         if (widget.role == 'hod') Card(child: ListTile(title: const Text('Students below 75%'), trailing: Text(((data?['risk_students'] as List?)?.length ?? 0).toString()))),
         imageComposer(),
-        if (widget.role == 'parent') const Card(child: ListTile(leading: Icon(Icons.mic), title: Text('Parent messaging'), subtitle: Text('Attendance and credit progress are available. Secure messaging and voice recording UI need the next integration pass.'))),
+        messagingComposer(),
+
         const SizedBox(height: 12), const Text('Green ≥85% · Amber 75–84.99% · Red <75%', textAlign: TextAlign.center)
       ])));
 }
