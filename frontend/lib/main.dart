@@ -90,6 +90,7 @@ class _DashboardPageState extends State<DashboardPage> {
   bool recordingVoice = false;
   bool voiceLoading = false;
   List<Map<String, dynamic>> receivedVoiceMessages = [];
+  List<Map<String, dynamic>> imageMessages = [];
 
   String get endpoint {
     if (widget.role == 'student') return '/student/dashboard';
@@ -337,6 +338,46 @@ class _DashboardPageState extends State<DashboardPage> {
       notice('Telugu transcription completed. Please review the transcript.');
     } catch (e) { notice(e.toString().replaceFirst('Exception: ', '')); }
   }
+
+  Future<void> loadImageMessages() async {
+    try {
+      final result = await ApiService.instance.getJson('/messages/images/received');
+      final raw = result['messages'];
+      if (mounted) setState(() => imageMessages = raw is List
+        ? raw.whereType<Map>().map((m) => Map<String, dynamic>.from(m)).toList()
+        : []);
+    } catch (e) { notice(e.toString().replaceFirst('Exception: ', '')); }
+  }
+  Future<void> viewImage(Map<String, dynamic> message) async {
+    final url = (message['image_url'] ?? '').toString();
+    if (url.isEmpty) return;
+    showDialog<void>(context: context, builder: (dialogContext) => AlertDialog(
+      title: Text((message['caption'] ?? 'Shared image').toString()),
+      content: SizedBox(width: 420, child: FutureBuilder(
+        future: ApiService.instance.getBytes(url),
+        builder: (context, snapshot) {
+          if (snapshot.connectionState != ConnectionState.done) return const SizedBox(height: 180, child: Center(child: CircularProgressIndicator()));
+          if (snapshot.hasError || !snapshot.hasData) return const Text('Could not load this image.');
+          return Image.memory(snapshot.data!, fit: BoxFit.contain);
+        })),
+      actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Close'))]
+    ));
+  }
+  Widget imageInboxWidget() {
+    if (widget.role != 'parent' && widget.role != 'counsellor' && widget.role != 'hod') return const SizedBox.shrink();
+    return Card(child: ExpansionTile(title: const Text('Image messages'), subtitle: Text(imageMessages.length.toString() + ' loaded'), children: [
+      Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: OutlinedButton.icon(
+        onPressed: loadImageMessages, icon: const Icon(Icons.refresh), label: const Text('Refresh images'))),
+      if (imageMessages.isEmpty) const Padding(padding: EdgeInsets.all(12), child: Text('Tap refresh to load images.')),
+      ...imageMessages.map((message) => ListTile(
+        leading: const Icon(Icons.image),
+        title: Text((message['student_id'] ?? 'Student').toString()),
+        subtitle: Text((message['caption'] ?? 'Image').toString()),
+        trailing: IconButton(tooltip: 'View image', onPressed: () => viewImage(message), icon: const Icon(Icons.visibility))
+      ))
+    ]));
+  }
+
   Widget voiceMessagesWidget() {
     if (widget.role != 'parent' && widget.role != 'counsellor') return const SizedBox.shrink();
     return Card(child: ExpansionTile(title: const Text('Voice messages'), subtitle: const Text('Record, send, play, or transcribe Telugu voice notes'), children: [
@@ -411,6 +452,7 @@ class _DashboardPageState extends State<DashboardPage> {
         if (widget.role == 'hod') const HodTools(),
         imageComposer(),
         messageInbox(),
+        imageInboxWidget(),
         voiceMessagesWidget(),
         messagingComposer(),
 
