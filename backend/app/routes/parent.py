@@ -86,15 +86,18 @@ def parent_dashboard(
                 "status": get_status(attendance.percentage)
             })
 
-        if subjects:
-
-            overall_attendance = sum(
-                item["attendance_percentage"]
-                for item in subjects
-            ) / len(subjects)
-
-        else:
-            overall_attendance = 0
+        total_conducted = sum(
+            (attendance.classes_conducted or 0)
+            for attendance, subject in attendance_records
+        )
+        total_attended = sum(
+            (attendance.classes_attended or 0)
+            for attendance, subject in attendance_records
+        )
+        overall_attendance = (
+            (total_attended / total_conducted) * 100
+            if total_conducted > 0 else 0
+        )
 
         return {
             "student_id": student.student_id,
