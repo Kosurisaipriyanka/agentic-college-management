@@ -29,6 +29,19 @@ Marks/grades, backlog records or predictions, course-registration data/features,
    ```
 6. Open http://127.0.0.1:8000/docs
 
+
+## First-time HOD account setup
+Because legacy plaintext passwords are rejected, bootstrap the verified HOD account once before logging into the app. From the `backend` folder in PowerShell, set the actual employee ID from the staff workbook and a new strong password in your terminal (do not put these values in source files):
+
+```powershell
+$env:HOD_USER_ID="REPLACE_WITH_VERIFIED_4_DIGIT_EMPLOYEE_ID"
+$env:HOD_NAME="Dr. P Satyanarayana"
+$env:HOD_PASSWORD="REPLACE_WITH_A_STRONG_PASSWORD_12_CHARS_OR_MORE"
+python scripts/bootstrap_hod.py
+```
+
+After the script succeeds, use that ID and password to sign in. The script refuses to convert an existing non-HOD account into a HOD account.
+
 ## Optional local LLM
 Install Ollama separately and pull the model configured in `.env` (default `qwen3:4b`). If Ollama is unavailable, the workflow uses a rule-based draft. The model does not calculate attendance or send messages. The API only drafts; staff must review and send through the messaging workflow.
 
