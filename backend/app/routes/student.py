@@ -5,6 +5,8 @@ from app.models.student import Student
 from app.models.user import User
 from app.models.attendance import Attendance
 from app.models.subject import Subject
+from app.models.credit_progress import CreditProgress
+from app.routes.credit_progress import credit_payload
 from app.utils.auth_utils import require_role
 
 router = APIRouter(
@@ -76,9 +78,12 @@ def student_dashboard(
             if total_conducted > 0 else 0
         )
 
+        credits = db.query(CreditProgress).filter(CreditProgress.student_id == student.id).first()
+
         return {
             "student_id": student.student_id,
             "name": user.name,
+            "credits": credit_payload(credits),
             "overall_attendance": round(
                 overall_attendance, 2
             ),
