@@ -453,10 +453,10 @@ class _DashboardPageState extends State<DashboardPage> {
         attendanceImporter(),
         if (widget.role == 'hod') const HodTools(),
         imageComposer(),
-        messageInbox(),
-        imageInboxWidget(),
-        voiceMessagesWidget(),
         messagingComposer(),
+        messageInbox(),
+        voiceMessagesWidget(),
+        imageInboxWidget(),
 
         const SizedBox(height: 12), const Text('Green ≥85% · Amber 75–84.99% · Red <75%', textAlign: TextAlign.center)
       ])));
