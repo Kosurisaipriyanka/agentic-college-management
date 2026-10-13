@@ -62,6 +62,8 @@ def student_dashboard(
                 "subject_code": subject.code,
                 "subject_name": subject.name,
                 "attendance_percentage": attendance.percentage,
+                "classes_attended": attendance.classes_attended,
+                "classes_conducted": attendance.classes_conducted,
                 "status": get_status(attendance.percentage)
             })
 
@@ -83,6 +85,8 @@ def student_dashboard(
         return {
             "student_id": student.student_id,
             "name": user.name,
+            "department": student.department,
+            "year": student.year,
             "credits": credit_payload(credits),
             "overall_attendance": round(
                 overall_attendance, 2
