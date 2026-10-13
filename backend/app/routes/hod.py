@@ -1,5 +1,6 @@
 
 from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
 
 from app.database import SessionLocal
 from app.models.hod import HOD
@@ -8,6 +9,8 @@ from app.models.student import Student
 from app.models.attendance import Attendance
 from app.models.subject import Subject
 from app.models.attendance_sync import AttendanceSync
+from app.models.counsellor import Counsellor
+from app.models.student_counsellor_assignment import StudentCounsellorAssignment
 from app.utils.auth_utils import require_role
 
 
@@ -282,3 +285,64 @@ def get_attendance_sync_history(
 
     finally:
         db.close()
+
+class CounsellorAssignmentRequest(BaseModel):
+    student_id: str = Field(min_length=1, max_length=50)
+    counsellor_user_id: str = Field(min_length=1, max_length=50)
+
+
+@router.post("/assign-counsellor")
+def assign_counsellor(
+    data: CounsellorAssignmentRequest,
+    current_user=Depends(require_role("hod"))
+):
+    """Assign one IoT student to a counsellor using verified account IDs."""
+    db = SessionLocal()
+    try:
+        student = db.query(Student).filter(
+            Student.student_id == data.student_id,
+            Student.department.in_(["IoT", "Internet of Things"])
+        ).first()
+        if not student:
+            raise HTTPException(status_code=404, detail="IoT student not found")
+
+        counsellor_user = db.query(User).filter(
+            User.user_id == data.counsellor_user_id,
+            User.role == "counsellor"
+        ).first()
+        if not counsellor_user:
+            raise HTTPException(status_code=404, detail="Counsellor account not found")
+
+        counsellor = db.query(Counsellor).filter(
+            Counsellor.user_id == counsellor_user.id
+        ).first()
+        if not counsellor:
+            raise HTTPException(status_code=404, detail="Counsellor profile not found")
+
+        if counsellor.department.strip().lower() not in {"iot", "internet of things"}:
+            raise HTTPException(status_code=400, detail="Counsellor must belong to the IoT department")
+
+        assignment = db.query(StudentCounsellorAssignment).filter(
+            StudentCounsellorAssignment.student_id == student.id
+        ).first()
+        if assignment:
+            assignment.counsellor_id = counsellor.id
+            action = "updated"
+        else:
+            assignment = StudentCounsellorAssignment(
+                student_id=student.id,
+                counsellor_id=counsellor.id
+            )
+            db.add(assignment)
+            action = "created"
+
+        db.commit()
+        return {
+            "message": f"Counsellor assignment {action}",
+            "student_id": student.student_id,
+            "counsellor_user_id": counsellor_user.user_id,
+            "counsellor_name": counsellor_user.name
+        }
+    finally:
+        db.close()
+
