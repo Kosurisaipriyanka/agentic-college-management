@@ -40,6 +40,16 @@ class ApiService {
     return _decode(response);
   }
 
+
+  Future<Map<String, dynamic>> uploadAttendance(File file) async {
+    _token ??= await storage.read(key: 'access_token');
+    if (_token == null) throw Exception('Please sign in.');
+    final req = http.MultipartRequest('POST', Uri.parse(baseUrl + '/attendance/upload'));
+    req.headers['Authorization'] = 'Bearer ' + _token!;
+    req.files.add(await http.MultipartFile.fromPath('file', file.path));
+    return _decode(await http.Response.fromStream(await req.send()));
+  }
+
   Future<Map<String, dynamic>> sendImage(String receiver, String studentId, File image, String caption) async {
     _token ??= await storage.read(key: 'access_token');
     if (_token == null) throw Exception('Please sign in.');
