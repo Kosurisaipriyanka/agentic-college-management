@@ -35,6 +35,8 @@ Install Ollama separately and pull the model configured in `.env` (default `qwen
 ## Agent endpoints
 - `GET /agent/attendance/{student_registration_number}`: attendance summary.
 - `POST /agent/attendance/{student_registration_number}/draft-parent-message`: HOD/counsellor-only draft; human approval is required.
+- `POST /hod/import-students`: HOD imports the IoT student roster (CSV/XLSX: `student_uni_id`, `name`, `year`). Imported accounts are locked until provisioned.
+- `POST /hod/import-subjects`: HOD imports verified course names (CSV/XLSX: `coursecode`, `course_name`, `year`).
 - `POST /hod/provision-account`: HOD securely creates/resets a student, parent, or counsellor account using verified IDs; passwords must be at least 12 characters and are stored as bcrypt hashes.
 - `POST /hod/assign-counsellor`: HOD assigns a student to a counsellor using their existing account ID.
 - `GET /credits/{student_registration_number}`: authorized dashboard credit progress.
