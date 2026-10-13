@@ -425,6 +425,10 @@ def provision_account(
             ).first()
             if not student:
                 raise HTTPException(status_code=404, detail="IoT student not found")
+            student_user = db.query(User).filter(User.id == student.user_id).first()
+            if not student_user:
+                raise HTTPException(status_code=409, detail="Student account is not linked")
+            parent_name = student_user.name + "'s Parent"
             user = db.query(User).filter(User.user_id == expected_id).first()
             parent = db.query(Parent).filter(Parent.student_id == student.id).first()
             if user and (not parent or parent.user_id != user.id):
@@ -432,11 +436,11 @@ def provision_account(
             if parent and user and parent.user_id != user.id:
                 raise HTTPException(status_code=409, detail="This student already has a different parent login")
             if not user:
-                user = User(user_id=expected_id, name=name, password_hash=provision_pwd_context.hash(data.password), role="parent")
+                user = User(user_id=expected_id, name=parent_name, password_hash=provision_pwd_context.hash(data.password), role="parent")
                 db.add(user)
                 db.flush()
             else:
-                user.name = name
+                user.name = parent_name
                 user.password_hash = provision_pwd_context.hash(data.password)
                 user.role = "parent"
             if not parent:
