@@ -55,6 +55,8 @@ def counsellor_dashboard(current_user=Depends(require_role("counsellor"))):
                 "subject_code": subject.code,
                 "subject_name": subject.name,
                 "attendance_percentage": attendance.percentage,
+                "classes_attended": attendance.classes_attended,
+                "classes_conducted": attendance.classes_conducted,
                 "status": get_status(attendance.percentage)
             } for attendance, subject in records]
 
