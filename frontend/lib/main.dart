@@ -8,6 +8,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:audioplayers/audioplayers.dart';
 import 'api_service.dart';
 import 'hod_tools.dart';
+import 'agent_review.dart';
 
 void main() => runApp(const CollegeApp());
 
@@ -446,6 +447,7 @@ class _DashboardPageState extends State<DashboardPage> {
         if (data?['overall_attendance'] is num) Card(child: ListTile(leading: const Icon(Icons.fact_check), title: const Text('Overall attendance'), subtitle: Text((data!['overall_attendance'] as num).toStringAsFixed(2) + '% · ' + (data?['overall_status'] ?? '').toString()))),
         creditCard(), attendanceCards(),
         if (widget.role == 'hod' || widget.role == 'counsellor') staffList(),
+        if (widget.role == 'hod' || widget.role == 'counsellor') const AgentReviewWidget(),
         if (widget.role == 'hod') Card(child: ListTile(title: const Text('Students below 75%'), trailing: Text(((data?['risk_students'] as List?)?.length ?? 0).toString()))),
         rosterImporter(),
         attendanceImporter(),
