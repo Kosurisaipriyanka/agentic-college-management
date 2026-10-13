@@ -12,6 +12,7 @@ from app.models.user import User
 from app.models.parent import Parent
 from app.models.student import Student
 from app.models.counsellor import Counsellor
+from app.models.student_counsellor_assignment import StudentCounsellorAssignment
 from app.models.voice_message import VoiceMessage
 from app.utils.auth_utils import get_current_user
 from fastapi.responses import FileResponse
@@ -76,10 +77,14 @@ def can_communicate(db: Session, user1: User, user2: User):
     if not student:
         return False
 
-    return (
-        normalize_department(student.department)
-        == normalize_department(counsellor_profile.department)
-    )
+    if normalize_department(student.department) != normalize_department(counsellor_profile.department):
+        return False
+
+    assignment = db.query(StudentCounsellorAssignment).filter(
+        StudentCounsellorAssignment.student_id == student.id,
+        StudentCounsellorAssignment.counsellor_id == counsellor_profile.id
+    ).first()
+    return assignment is not None
 
 
 @router.post("/upload")
