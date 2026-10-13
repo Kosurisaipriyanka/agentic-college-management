@@ -5,7 +5,7 @@ FastAPI backend for student, parent, counsellor and HOD attendance workflows.
 ## Included
 - JWT-based login and role checks
 - Attendance dashboards and CSV/XLSX attendance sync
-- Parent/counsellor messaging, counselling notes and voice-message support
+- Parent/counsellor text and voice messaging, counselling notes, and secure HOD/counsellor-to-parent image messages
 - HOD attendance risk summaries, import history, and counsellor assignment management
 - Degree-credit progress with explicit pending verification and HOD updates
 - Human-in-the-loop attendance agent: verified database facts, deterministic risk rules, optional local Ollama wording, and staff review
@@ -38,6 +38,8 @@ Install Ollama separately and pull the model configured in `.env` (default `qwen
 - `POST /hod/assign-counsellor`: HOD assigns a student to a counsellor using their existing account ID.
 - `GET /credits/{student_registration_number}`: authorized dashboard credit progress.
 - `PUT /credits/{student_registration_number}`: HOD updates verified program type and completed credits.
+- `POST /messages/send-image`: HOD or assigned counsellor sends an image to the parent linked to an IoT student.
+- `GET /messages/image/{image_message_id}`: authenticated sender or receiver retrieves an image.
 
 ## Important
 - Existing SQLite databases are not automatically migrated by `create_all`. Back up the database before changing models.
