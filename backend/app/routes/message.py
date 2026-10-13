@@ -253,9 +253,9 @@ def get_conversation(
 IMAGE_DIR = Path(__file__).resolve().parents[2] / "uploads" / "images"
 MAX_IMAGE_BYTES = 5 * 1024 * 1024
 IMAGE_SIGNATURES = {
-    ".png": lambda data: data.startswith(b"\\x89PNG\\r\\n\\x1a\\n"),
-    ".jpg": lambda data: data.startswith(b"\\xff\\xd8\\xff"),
-    ".jpeg": lambda data: data.startswith(b"\\xff\\xd8\\xff"),
+    ".png": lambda data: data.startswith(bytes.fromhex("89504e470d0a1a0a")),
+    ".jpg": lambda data: data.startswith(bytes.fromhex("ffd8ff")),
+    ".jpeg": lambda data: data.startswith(bytes.fromhex("ffd8ff")),
     ".webp": lambda data: len(data) >= 12 and data[:4] == b"RIFF" and data[8:12] == b"WEBP",
 }
 
@@ -370,8 +370,8 @@ def get_image_message(image_message_id: int, current_user=Depends(get_current_us
         if not image_path.is_file():
             raise HTTPException(status_code=404, detail="Image file not found")
         media_type = {
-            ".png": "image/png", ".jpg": "image/jpeg",
-            ".jpeg": "image/jpeg", ".webp": "image/webp"
+    ".png": lambda data: data.startswith(bytes.fromhex("89504e470d0a1a0a")),
+    ".jpeg": lambda data: data.startswith(bytes.fromhex("ffd8ff")),
         }.get(image_path.suffix.lower(), "application/octet-stream")
         return FileResponse(path=image_path, media_type=media_type)
     finally:
