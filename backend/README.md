@@ -35,6 +35,7 @@ Install Ollama separately and pull the model configured in `.env` (default `qwen
 ## Agent endpoints
 - `GET /agent/attendance/{student_registration_number}`: attendance summary.
 - `POST /agent/attendance/{student_registration_number}/draft-parent-message`: HOD/counsellor-only draft; human approval is required.
+- `POST /hod/provision-account`: HOD securely creates/resets a student, parent, or counsellor account using verified IDs; passwords must be at least 12 characters and are stored as bcrypt hashes.
 - `POST /hod/assign-counsellor`: HOD assigns a student to a counsellor using their existing account ID.
 - `GET /credits/{student_registration_number}`: authorized dashboard credit progress.
 - `PUT /credits/{student_registration_number}`: HOD updates verified program type and completed credits.
@@ -46,5 +47,7 @@ Install Ollama separately and pull the model configured in `.env` (default `qwen
 - The `/test-data` and legacy `/students/import` routers are intentionally not mounted; they are not safe for real account provisioning.
 - Counsellors see only explicitly assigned students. A HOD must create these assignments before counsellor dashboards, counselling records, and agent workflows can access a student.
 - Credit progress stays `PENDING_VERIFICATION` until the HOD saves a verified program type and completed-credit total.
+- Legacy plaintext-password accounts are rejected by login and must be reset using the HOD provisioning flow.
+- For containers, see `backend/Dockerfile` and the repository-root `docker-compose.yml`. Use HTTPS and a reverse proxy before exposing the API publicly.
 - Configure and test production secrets, HTTPS, uploads, account provisioning and access rules before deployment.
 - A Flutter frontend is not currently present in this repository branch.
