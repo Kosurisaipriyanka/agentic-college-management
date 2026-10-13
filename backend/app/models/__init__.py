@@ -12,3 +12,4 @@ from app.models.voice_message import VoiceMessage
 from app.models.attendance_sync import AttendanceSync
 from app.models.student_counsellor_assignment import StudentCounsellorAssignment
 from app.models.credit_progress import CreditProgress
+from app.models.image_message import ImageMessage
