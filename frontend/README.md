@@ -18,13 +18,19 @@ flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8000
 
 Use `http://10.0.2.2:8000` for the Android emulator, `http://127.0.0.1:8000` for desktop/iOS simulator, or your computer's LAN IP for a physical phone. The phone and backend computer must be on the same network. Do not use a public server URL over plain HTTP.
 
+## Platform permissions for voice features
+- Android: in `android/app/src/main/AndroidManifest.xml`, add `<uses-permission android:name="android.permission.RECORD_AUDIO" />` above the `<application>` element.
+- iOS: in `ios/Runner/Info.plist`, add `NSMicrophoneUsageDescription` and `NSSpeechRecognitionUsageDescription` with clear explanations of why the app records audio and transcribes speech.
+- Speech recognition depends on the device's installed speech service and Telugu support.
+
 ## Current screens
 - Login using the FastAPI JWT endpoint; token is stored with secure storage.
 - Student and parent attendance and degree-credit status.
 - Counsellor assigned-student list.
 - HOD IoT student/risk summary and CSV/XLSX attendance import.
 - HOD/counsellor image messages to a linked student's parent.
-- Parent/counsellor text messaging with Telugu speech-to-text input.
+- Parent/counsellor text messaging with Telugu speech-to-text input, voice recording, playback, and transcription.
+- Authenticated image inbox/viewer for parents and image history for staff.
 
 ## Backend
 Start FastAPI from the `backend` folder using the backend README instructions. The API defaults to the Android emulator address from Flutter. For a real phone, set `API_BASE_URL` to the backend computer's reachable LAN IP.
@@ -33,5 +39,5 @@ Start FastAPI from the `backend` folder using the backend README instructions. T
 - Existing accounts must be securely provisioned before login. Legacy plaintext-password accounts are rejected and must be reset by the HOD/admin.
 - Counsellor screens show only students explicitly assigned through the HOD API.
 - Credit progress displays as pending until verified program type and completed credits are saved by the HOD.
-- The current frontend does not yet include a full message inbox/conversation history, voice recording/playback, a HOD credit-edit screen, or a counsellor-assignment management screen. Use the documented APIs in Swagger for those administrative operations until those screens are added.
+- Full conversation threading and HOD staff management beyond student/parent/counsellor account provisioning are not included yet.
 - Speech recognition depends on the device's installed speech service and Telugu support.
