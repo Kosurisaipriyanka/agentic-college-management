@@ -17,6 +17,7 @@ from app.routes.message import router as message_router
 from app.routes.hod import router as hod_router
 from app.routes import voice_message
 from app.routes.agent_workflow import router as agent_router
+from app.routes.credit_progress import router as credit_progress_router
 import app.models
 
 # Create missing tables at startup. Existing tables are not dropped or migrated.
@@ -38,6 +39,7 @@ app.include_router(message_router)
 app.include_router(hod_router)
 app.include_router(voice_message.router)
 app.include_router(agent_router)
+app.include_router(credit_progress_router)
 
 
 @app.get("/")
