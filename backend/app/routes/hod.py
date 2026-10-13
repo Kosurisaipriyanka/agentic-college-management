@@ -11,6 +11,8 @@ from app.models.subject import Subject
 from app.models.attendance_sync import AttendanceSync
 from app.models.counsellor import Counsellor
 from app.models.student_counsellor_assignment import StudentCounsellorAssignment
+from app.models.credit_progress import CreditProgress
+from app.routes.credit_progress import credit_payload
 from app.utils.auth_utils import require_role
 
 
@@ -88,8 +90,19 @@ def hod_dashboard(
 
         risk_students = []
         subject_risks = []
+        student_summary = []
 
         for student in students:
+            student_user = db.query(User).filter(User.id == student.user_id).first()
+            credit_record = db.query(CreditProgress).filter(
+                CreditProgress.student_id == student.id
+            ).first()
+            student_summary.append({
+                "student_id": student.student_id,
+                "name": student_user.name if student_user else None,
+                "year": student.year,
+                "credits": credit_payload(credit_record)
+            })
             attendance_records = db.query(Attendance).filter(
                 Attendance.student_id == student.id
             ).all()
@@ -126,6 +139,7 @@ def hod_dashboard(
             "department": "Internet of Things",
             "total_students": len(students),
             "year_summary": year_summary,
+            "students": student_summary,
             "risk_students": risk_students,
             "subject_risks": subject_risks
         }
@@ -160,10 +174,14 @@ def get_students_by_year(
                 User.id == student.user_id
             ).first()
 
+            credit_record = db.query(CreditProgress).filter(
+                CreditProgress.student_id == student.id
+            ).first()
             result.append({
                 "student_id": student.student_id,
                 "name": user.name if user else None,
                 "year": student.year,
+                "credits": credit_payload(credit_record),
                 "phone": student.phone,
                 "parent_phone": student.parent_phone
             })
