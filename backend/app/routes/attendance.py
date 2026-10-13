@@ -8,6 +8,7 @@ import uuid
 
 from app.database import SessionLocal
 from app.models.student import Student
+from app.models.user import User
 from app.models.subject import Subject
 from app.models.attendance import Attendance
 from app.models.attendance_sync import AttendanceSync
@@ -169,9 +170,9 @@ async def upload_attendance(
         # Create an import history record.
         sync = AttendanceSync(
             filename=original_filename,
-            uploaded_by=db.query(__import__("app.models.user", fromlist=["User"]).User).filter(
-                __import__("app.models.user", fromlist=["User"]).User.user_id == current_user["user_id"]
-            ).with_entities(__import__("app.models.user", fromlist=["User"]).User.id).scalar(),
+            uploaded_by=db.query(User.id).filter(
+                User.user_id == current_user["user_id"]
+            ).scalar(),
             total_records=len(df),
             created_records=0,
             updated_records=0,
