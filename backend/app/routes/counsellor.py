@@ -7,6 +7,8 @@ from app.models.counsellor import Counsellor
 from app.models.student_counsellor_assignment import StudentCounsellorAssignment
 from app.models.attendance import Attendance
 from app.models.subject import Subject
+from app.models.credit_progress import CreditProgress
+from app.routes.credit_progress import credit_payload
 from app.utils.auth_utils import require_role
 
 router = APIRouter(prefix="/counsellor", tags=["Counsellor Dashboard"])
@@ -59,8 +61,12 @@ def counsellor_dashboard(current_user=Depends(require_role("counsellor"))):
             conducted = sum((attendance.classes_conducted or 0) for attendance, _ in records)
             attended = sum((attendance.classes_attended or 0) for attendance, _ in records)
             overall = (attended / conducted * 100) if conducted else 0.0
+            credit_record = db.query(CreditProgress).filter(
+                CreditProgress.student_id == student.id
+            ).first()
             student_list.append({
                 "student_id": student.student_id,
+                "credits": credit_payload(credit_record),
                 "name": student_user.name if student_user else "Unknown",
                 "year": student.year,
                 "overall_attendance": round(overall, 2),
