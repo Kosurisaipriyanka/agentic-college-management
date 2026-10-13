@@ -43,6 +43,8 @@ Install Ollama separately and pull the model configured in `.env` (default `qwen
 - `PUT /credits/{student_registration_number}`: HOD updates verified program type and completed credits.
 - `POST /messages/send-image`: HOD or assigned counsellor sends an image to the parent linked to an IoT student.
 - `GET /messages/image/{image_message_id}`: authenticated sender or receiver retrieves an image.
+- `GET /messages/images/received`: parent sees received images; HOD/counsellor see images they sent.
+- Voice endpoints under `/voice-messages` support upload, inbox, authenticated playback, Telugu/English transcription, and transcript review.
 
 ## Important
 - Existing SQLite databases are not automatically migrated by `create_all`. Back up the database before changing models.
