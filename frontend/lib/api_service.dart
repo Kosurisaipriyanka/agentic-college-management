@@ -30,6 +30,16 @@ class ApiService {
     return _decode(response);
   }
 
+
+  Future<Map<String, dynamic>> postJson(String path, Map<String, dynamic> body) async {
+    _token ??= await storage.read(key: 'access_token');
+    if (_token == null) throw Exception('Please sign in.');
+    final response = await http.post(Uri.parse(baseUrl + path),
+      headers: {'Authorization': 'Bearer ' + _token!, 'Content-Type': 'application/json'},
+      body: jsonEncode(body));
+    return _decode(response);
+  }
+
   Future<Map<String, dynamic>> sendImage(String receiver, String studentId, File image, String caption) async {
     _token ??= await storage.read(key: 'access_token');
     if (_token == null) throw Exception('Please sign in.');
