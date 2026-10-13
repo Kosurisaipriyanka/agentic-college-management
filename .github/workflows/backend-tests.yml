@@ -1,4 +1,4 @@
-name: Backend tests
+name: Backend and Flutter checks
 
 on:
   push:
@@ -7,7 +7,7 @@ on:
     branches: [priyanka-backend]
 
 jobs:
-  test:
+  backend-tests:
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -18,7 +18,22 @@ jobs:
         with:
           python-version: "3.11"
       - run: pip install -r requirements.txt
-      - name: Run tests
+      - name: Run backend tests
         env:
           JWT_SECRET_KEY: ci-only-test-secret-not-for-production
+          DATABASE_URL: sqlite:///./ci-test.db
         run: pytest -q
+
+  flutter-checks:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test
