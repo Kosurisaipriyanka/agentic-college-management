@@ -448,6 +448,10 @@ def transcribe_voice_message(
     except HTTPException:
         raise
 
+    except RuntimeError as exc:
+        db.rollback()
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
     except Exception:
         db.rollback()
         raise HTTPException(
