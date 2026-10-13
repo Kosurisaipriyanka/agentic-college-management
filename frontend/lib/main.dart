@@ -177,6 +177,7 @@ class _DashboardPageState extends State<DashboardPage> {
           title: Text((s['subject_name'] ?? s['subject_code'] ?? 'Subject').toString()),
           subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(p.toStringAsFixed(1) + '% · ' + (s['status'] ?? '').toString()),
+            Text((s['classes_attended'] ?? '—').toString() + ' attended / ' + (s['classes_conducted'] ?? '—').toString() + ' conducted'),
             const SizedBox(height: 5), LinearProgressIndicator(value: (p / 100).clamp(0.0, 1.0), color: color)
           ])));
       })
