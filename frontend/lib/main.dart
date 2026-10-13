@@ -4,6 +4,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:speech_to_text/speech_to_text.dart' as stt;
 import 'api_service.dart';
+import 'hod_tools.dart';
 
 void main() => runApp(const CollegeApp());
 
@@ -253,6 +254,7 @@ class _DashboardPageState extends State<DashboardPage> {
         if (widget.role == 'hod' || widget.role == 'counsellor') staffList(),
         if (widget.role == 'hod') Card(child: ListTile(title: const Text('Students below 75%'), trailing: Text(((data?['risk_students'] as List?)?.length ?? 0).toString()))),
         attendanceImporter(),
+        if (widget.role == 'hod') const HodTools(),
         imageComposer(),
         messagingComposer(),
 
