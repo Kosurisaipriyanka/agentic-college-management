@@ -7,7 +7,6 @@ from app.models.parent import Parent
 from app.models.counsellor import Counsellor
 from app.models.attendance import Attendance
 from app.routes.attendance import router as attendance_router
-from app.routes.students import router as students_router
 from app.routes.auth import router as auth_router
 from app.routes.student import router as student_router
 from app.routes.parent import router as parent_router
@@ -29,7 +28,6 @@ app = FastAPI(
 )
 app.include_router(attendance_router)
 # Test-data endpoints are deliberately not mounted in the application.
-app.include_router(students_router)
 app.include_router(auth_router)
 app.include_router(student_router)
 app.include_router(parent_router)
