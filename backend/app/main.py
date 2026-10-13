@@ -17,6 +17,7 @@ from app.routes.counselling import router as counselling_router
 from app.routes.message import router as message_router	
 from app.routes.hod import router as hod_router
 from app.routes import voice_message
+from app.routes.agent_workflow import router as agent_router
 from app.database import Base, engine
 import app.models
 
@@ -37,6 +38,7 @@ app.include_router(counselling_router)
 app.include_router(message_router)
 app.include_router(hod_router)
 app.include_router(voice_message.router)
+app.include_router(agent_router)
 
 
 @app.get("/")
