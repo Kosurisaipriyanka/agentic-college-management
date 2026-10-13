@@ -77,6 +77,8 @@ class _DashboardPageState extends State<DashboardPage> {
   File? image;
   String importReport = '';
   String rosterReport = '';
+  List<Map<String, dynamic>> receivedMessages = [];
+  bool messagesLoading = false;
   final speech = stt.SpeechToText();
   bool listening = false;
 
@@ -243,6 +245,34 @@ class _DashboardPageState extends State<DashboardPage> {
       notice('Message sent.');
     } catch (e) { notice(e.toString().replaceFirst('Exception: ', '')); }
   }
+
+  Future<void> loadMessages() async {
+    setState(() => messagesLoading = true);
+    try {
+      final result = await ApiService.instance.getJson('/messages/received');
+      final raw = result['messages'];
+      if (mounted) setState(() => receivedMessages = raw is List
+        ? raw.whereType<Map>().map((m) => Map<String, dynamic>.from(m)).toList()
+        : []);
+    } catch (e) { notice(e.toString().replaceFirst('Exception: ', '')); }
+    finally { if (mounted) setState(() => messagesLoading = false); }
+  }
+  Widget messageInbox() {
+    if (widget.role != 'parent' && widget.role != 'counsellor') return const SizedBox.shrink();
+    return Card(child: ExpansionTile(title: const Text('Received messages'), subtitle: Text(receivedMessages.length.toString() + ' loaded'), children: [
+      Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: OutlinedButton.icon(
+        onPressed: messagesLoading ? null : loadMessages,
+        icon: const Icon(Icons.refresh), label: Text(messagesLoading ? 'Loading…' : 'Refresh inbox'))),
+      if (receivedMessages.isEmpty) const Padding(padding: EdgeInsets.all(12), child: Text('Tap refresh to load messages.')),
+      ...receivedMessages.map((message) => ListTile(
+        leading: const Icon(Icons.message),
+        title: Text((message['sender_user_id'] ?? 'Sender').toString()),
+        subtitle: Text((message['message'] ?? '').toString()),
+        trailing: Text((message['sent_at'] ?? '').toString().split('T').first),
+      ))
+    ]));
+  }
+
   Widget messagingComposer() {
     if (widget.role != 'parent' && widget.role != 'counsellor') return const SizedBox.shrink();
     return Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -289,6 +319,7 @@ class _DashboardPageState extends State<DashboardPage> {
         attendanceImporter(),
         if (widget.role == 'hod') const HodTools(),
         imageComposer(),
+        messageInbox(),
         messagingComposer(),
 
         const SizedBox(height: 12), const Text('Green ≥85% · Amber 75–84.99% · Red <75%', textAlign: TextAlign.center)
