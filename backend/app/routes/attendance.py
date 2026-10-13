@@ -119,7 +119,7 @@ async def upload_attendance(
 
     try:
         # Save the uploaded file.
-        content = await file.read()
+        content = await file.read(MAX_UPLOAD_BYTES + 1)
 
         if not content:
             raise HTTPException(
