@@ -6,6 +6,11 @@ on:
   pull_request:
     branches: [priyanka-backend]
 
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   backend-tests:
     runs-on: ubuntu-latest
