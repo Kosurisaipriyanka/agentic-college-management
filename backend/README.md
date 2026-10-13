@@ -42,6 +42,9 @@ python scripts/bootstrap_hod.py
 
 After the script succeeds, use that ID and password to sign in. The script refuses to convert an existing non-HOD account into a HOD account.
 
+## Optional voice transcription
+Whisper is optional so the API can start without downloading the large speech model dependencies. To enable automatic English/Telugu voice transcription, install the main requirements first, then run `pip install -r requirements-voice.txt` from the `backend` directory. The first transcription may download the Whisper model and can be slow on CPU. If the optional package is missing, the API returns HTTP 503 with setup guidance; voice recording and playback remain separate features.
+
 ## Optional local LLM
 Install Ollama separately and pull the model configured in `.env` (default `qwen3:4b`). If Ollama is unavailable, the workflow uses a rule-based draft. The model does not calculate attendance or send messages. The API only drafts; staff must review and send through the messaging workflow.
 
