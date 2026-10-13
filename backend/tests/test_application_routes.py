@@ -7,7 +7,7 @@ os.environ.setdefault("DATABASE_URL", "sqlite:///./route-test.db")
 def test_application_imports_and_exposes_core_routes():
     from app.main import app
 
-    paths = {route.path for route in app.routes}
+    paths = set(app.openapi()["paths"])
     assert "/auth/login" in paths
     assert "/student/dashboard" in paths
     assert "/parent/dashboard" in paths
