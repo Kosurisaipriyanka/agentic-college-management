@@ -54,4 +54,4 @@ Install Ollama separately and pull the model configured in `.env` (default `qwen
 - Legacy plaintext-password accounts are rejected by login and must be reset using the HOD provisioning flow.
 - For containers, see `backend/Dockerfile` and the repository-root `docker-compose.yml`. Use HTTPS and a reverse proxy before exposing the API publicly.
 - Configure and test production secrets, HTTPS, uploads, account provisioning and access rules before deployment.
-- A Flutter frontend is not currently present in this repository branch.
+- A Flutter frontend is present under `frontend/`; generate Android/iOS platform scaffolding using `flutter create . --platforms android,ios` as described in `frontend/README.md`.
