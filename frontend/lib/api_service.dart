@@ -41,6 +41,14 @@ class ApiService {
   }
 
 
+
+  Future<Map<String, dynamic>> putJson(String path, Map<String, dynamic> body) async {
+    _token ??= await storage.read(key: 'access_token');
+    if (_token == null) throw Exception('Please sign in.');
+    final response = await http.put(Uri.parse(baseUrl + path), headers: {'Authorization': 'Bearer ' + _token!, 'Content-Type': 'application/json'}, body: jsonEncode(body));
+    return _decode(response);
+  }
+
   Future<Map<String, dynamic>> uploadAttendance(File file) async {
     _token ??= await storage.read(key: 'access_token');
     if (_token == null) throw Exception('Please sign in.');
