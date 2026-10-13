@@ -377,3 +377,35 @@ def get_image_message(image_message_id: int, current_user=Depends(get_current_us
     finally:
         db.close()
 
+
+@router.get("/images/received")
+def list_image_messages(current_user=Depends(get_current_user)):
+    db = SessionLocal()
+    try:
+        user = get_user(db, current_user["user_id"])
+        if not user or user.role != current_user["role"]:
+            raise HTTPException(status_code=401, detail="User account not found or role mismatch")
+        if user.role not in {"hod", "counsellor", "parent"}:
+            raise HTTPException(status_code=403, detail="Access denied")
+        query = db.query(ImageMessage)
+        if user.role == "parent":
+            query = query.filter(ImageMessage.receiver_id == user.id)
+        else:
+            query = query.filter(ImageMessage.sender_id == user.id)
+        records = query.order_by(ImageMessage.sent_at.desc()).limit(100).all()
+        result = []
+        for record in records:
+            if user.id not in (record.sender_id, record.receiver_id):
+                continue
+            student = db.query(Student).filter(Student.id == record.student_id).first()
+            result.append({
+                "image_message_id": record.id,
+                "student_id": student.student_id if student else None,
+                "caption": record.caption,
+                "sent_at": record.sent_at.isoformat() if record.sent_at else None,
+                "image_url": "/messages/image/" + str(record.id)
+            })
+        return {"total_messages": len(result), "messages": result}
+    finally:
+        db.close()
+
