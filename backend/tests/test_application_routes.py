@@ -14,5 +14,9 @@ def test_application_imports_and_exposes_core_routes():
     assert "/counsellor/dashboard" in paths
     assert "/hod/dashboard" in paths
     assert "/credits/{registration_number}" in paths
+    assert "/agent/drafts/pending" in paths
+    assert "/agent/drafts/{draft_id}/approve" in paths
+    assert "/hod/import-students" in paths
+    assert "/hod/import-subjects" in paths
     assert "/test-data/create-user" not in paths
     assert "/students/import" not in paths
