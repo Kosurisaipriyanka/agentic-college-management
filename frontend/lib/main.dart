@@ -111,11 +111,11 @@ class _DashboardPageState extends State<DashboardPage> {
       setState(() => image = null); notice('Image sent successfully.');
     } catch (e) { notice(e.toString().replaceFirst('Exception: ', '')); }
   }
-  Future<void> speechInput() async {
+  Future<void> speechInput(TextEditingController target) async {
     final available = await speech.initialize();
     if (!available) { notice('Speech recognition is not available on this device.'); return; }
     setState(() => listening = true);
-    await speech.listen(localeId: 'te_IN', onResult: (r) => setState(() => caption.text = r.recognizedWords));
+    await speech.listen(localeId: 'te_IN', onResult: (r) => setState(() => target.text = r.recognizedWords));
   }
   Widget creditCard() {
     final value = data?['credits'];
@@ -157,7 +157,7 @@ class _DashboardPageState extends State<DashboardPage> {
       TextField(controller: parentId, decoration: const InputDecoration(labelText: 'Parent user ID (PAR_registration number)', border: OutlineInputBorder())),
       const SizedBox(height: 8),
       TextField(controller: caption, maxLines: 2, decoration: InputDecoration(labelText: 'Caption', border: const OutlineInputBorder(), suffixIcon: IconButton(
-        tooltip: 'Speak Telugu caption', onPressed: listening ? () async { await speech.stop(); setState(() => listening = false); } : speechInput,
+        tooltip: 'Speak Telugu caption', onPressed: listening ? () async { await speech.stop(); setState(() => listening = false); } : () => speechInput(caption),
         icon: Icon(listening ? Icons.mic : Icons.mic_none)))),
       const SizedBox(height: 8),
       Row(children: [OutlinedButton.icon(onPressed: chooseImage, icon: const Icon(Icons.image), label: const Text('Choose image')), const SizedBox(width: 8), Expanded(child: Text(image?.path.split(Platform.pathSeparator).last ?? 'No image selected', overflow: TextOverflow.ellipsis))]),
@@ -187,7 +187,7 @@ class _DashboardPageState extends State<DashboardPage> {
       TextField(controller: messageReceiver, decoration: const InputDecoration(labelText: 'Recipient user ID', border: OutlineInputBorder())),
       const SizedBox(height: 8),
       TextField(controller: messageText, maxLines: 4, decoration: InputDecoration(labelText: 'Type your message', border: const OutlineInputBorder(),
-        suffixIcon: IconButton(tooltip: 'Speak Telugu message', onPressed: listening ? () async { await speech.stop(); setState(() => listening = false); } : speechInput, icon: Icon(listening ? Icons.mic : Icons.mic_none)))),
+        suffixIcon: IconButton(tooltip: 'Speak Telugu message', onPressed: listening ? () async { await speech.stop(); setState(() => listening = false); } : () => speechInput(messageText), icon: Icon(listening ? Icons.mic : Icons.mic_none)))),
       const SizedBox(height: 8),
       FilledButton.icon(onPressed: sendTextMessage, icon: const Icon(Icons.send), label: const Text('Send message')),
       const SizedBox(height: 4),
