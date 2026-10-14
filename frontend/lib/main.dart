@@ -18,7 +18,33 @@ class CollegeApp extends StatelessWidget {
   Widget build(BuildContext context) => MaterialApp(
     title: 'Agentic College Management',
     debugShowCheckedModeBanner: false,
-    theme: ThemeData(colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF2457C5)), useMaterial3: true),
+    theme: ThemeData(
+    useMaterial3: true,
+    colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF2457C5)),
+    scaffoldBackgroundColor: const Color(0xFFF4F7FC),
+    appBarTheme: const AppBarTheme(
+      backgroundColor: Color(0xFF173B78),
+      foregroundColor: Colors.white,
+      centerTitle: false,
+      elevation: 0,
+    ),
+    cardTheme: CardThemeData(
+      color: Colors.white,
+      elevation: 1,
+      margin: const EdgeInsets.only(bottom: 12),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+    ),
+    inputDecorationTheme: InputDecorationTheme(
+      filled: true,
+      fillColor: Colors.white,
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: Color(0xFFDCE4F0)),
+      ),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+    ),
+  ),
     home: const LoginPage());
 }
 
@@ -424,41 +450,175 @@ class _DashboardPageState extends State<DashboardPage> {
   }
 
   Widget staffList() {
-    final key = widget.role == 'hod' ? 'students' : 'students';
-    final raw = data?[key];
+    final raw = data?['students'];
     if (raw is! List) return const SizedBox.shrink();
-    return ExpansionTile(title: Text(widget.role == 'hod' ? 'IoT students' : 'Assigned students'), children: raw.whereType<Map>().map((e) {
-      final s = Map<String, dynamic>.from(e);
-      return ListTile(title: Text((s['name'] ?? 'Student').toString() + ' · ' + (s['student_id'] ?? '').toString()),
-        subtitle: Text(widget.role == 'hod' ? 'Year ' + (s['year'] ?? '-').toString() : 'Attendance ' + (s['overall_attendance'] ?? 0).toString() + '%'));
-    }).toList());
+    final students = raw.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(widget.role == 'hod' ? 'IoT students' : 'Assigned students',
+            style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+          const SizedBox(height: 6),
+          if (students.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 16),
+              child: Text('No student records available yet. Import the verified roster to get started.'),
+            ),
+          ...students.map((s) {
+            final name = (s['name'] ?? 'Student').toString();
+            final id = (s['student_id'] ?? s['student_uni_id'] ?? '').toString();
+            final year = (s['year'] ?? '-').toString();
+            final attendance = s['overall_attendance'];
+            final pct = attendance is num ? attendance.toDouble() : null;
+            final status = pct == null ? 'NOT AVAILABLE'
+                : pct >= 85 ? 'GOOD' : pct >= 75 ? 'NEEDS ATTENTION' : 'ALERT';
+            final color = pct == null ? const Color(0xFF64748B)
+                : pct >= 85 ? const Color(0xFF16804A)
+                : pct >= 75 ? const Color(0xFFB86A08) : const Color(0xFFC62828);
+            return Container(
+              margin: const EdgeInsets.only(top: 8),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF8FAFE),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: const Color(0xFFE6ECF5)),
+              ),
+              child: ListTile(
+                leading: CircleAvatar(
+                  backgroundColor: const Color(0xFFE5EDFF),
+                  foregroundColor: const Color(0xFF2457C5),
+                  child: Text(name.isNotEmpty ? name[0].toUpperCase() : 'S'),
+                ),
+                title: Text(name, style: const TextStyle(fontWeight: FontWeight.w600)),
+                subtitle: Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text([
+                    if (id.isNotEmpty) id,
+                    'Year ' + year,
+                    if (pct != null) pct.toStringAsFixed(1) + '% attendance'
+                  ].join('  ·  ')),
+                ),
+                trailing: Container(
+                  constraints: const BoxConstraints(maxWidth: 125),
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: color.withValues(alpha: 0.10),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(status, textAlign: TextAlign.center,
+                    style: TextStyle(color: color, fontSize: 10, fontWeight: FontWeight.w800)),
+                ),
+              ),
+            );
+          }),
+        ]),
+      ),
+    );
   }
+  Widget sectionHeading(String title, String subtitle, IconData icon) => Padding(
+    padding: const EdgeInsets.fromLTRB(4, 14, 4, 8),
+    child: Row(children: [
+      Container(width: 40, height: 40,
+        decoration: BoxDecoration(color: const Color(0xFFE5EDFF), borderRadius: BorderRadius.circular(12)),
+        child: Icon(icon, color: const Color(0xFF2457C5))),
+      const SizedBox(width: 12),
+      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Color(0xFF172B4D))),
+        const SizedBox(height: 2),
+        Text(subtitle, style: const TextStyle(fontSize: 12, color: Color(0xFF64748B))),
+      ])),
+    ]),
+  );
+
+  Widget hodOverview() {
+    if (widget.role != 'hod') return const SizedBox.shrink();
+    final students = data?['students'];
+    final total = students is List ? students.length : ((data?['total_students'] as num?)?.toInt() ?? 0);
+    final risks = data?['risk_students'];
+    final alertCount = risks is List ? risks.length : 0;
+    Widget metric(String label, String value, IconData icon, Color color) => Expanded(
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(color: color.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(16)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Icon(icon, color: color, size: 22),
+          const SizedBox(height: 10),
+          Text(value, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 3),
+          Text(label, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600), maxLines: 2),
+        ]),
+      ),
+    );
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      sectionHeading('Department overview', 'A quick view of student records', Icons.dashboard_outlined),
+      Row(children: [
+        metric('Total students', total.toString(), Icons.groups_2_outlined, const Color(0xFF2457C5)),
+        const SizedBox(width: 10),
+        metric('Below 75%', alertCount.toString(), Icons.warning_amber_rounded, const Color(0xFFC62828)),
+      ]),
+      const SizedBox(height: 4),
+      const Text('Risk counts are based on the attendance data returned by the backend.',
+        style: TextStyle(fontSize: 11, color: Color(0xFF64748B))),
+    ]);
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(widget.role.toUpperCase() + ' dashboard'), actions: [
-      IconButton(onPressed: load, icon: const Icon(Icons.refresh)), IconButton(onPressed: logout, icon: const Icon(Icons.logout))
+    appBar: AppBar(title: Text(widget.role == 'hod' ? 'HOD Dashboard' : widget.role[0].toUpperCase() + widget.role.substring(1) + ' Dashboard'), actions: [
+      IconButton(tooltip: 'Refresh dashboard', onPressed: load, icon: const Icon(Icons.refresh)),
+      IconButton(tooltip: 'Sign out', onPressed: logout, icon: const Icon(Icons.logout))
     ]),
     body: loading ? const Center(child: CircularProgressIndicator()) : error.isNotEmpty
       ? Center(child: Padding(padding: const EdgeInsets.all(24), child: Column(mainAxisSize: MainAxisSize.min, children: [
         Text(error, textAlign: TextAlign.center), const SizedBox(height: 12), FilledButton(onPressed: load, child: const Text('Try again'))
       ])))
-      : RefreshIndicator(onRefresh: load, child: ListView(padding: const EdgeInsets.all(16), children: [
-        Card(child: ListTile(leading: const Icon(Icons.account_circle, size: 38), title: Text((data?['name'] ?? data?['student_name'] ?? data?['hod'] ?? data?['counsellor'] ?? widget.userId).toString()),
-          subtitle: Text('Account: ' + widget.userId + (data?['student_id'] == null ? '' : ' · Registration: ' + data!['student_id'].toString())))),
-        if (data?['overall_attendance'] is num) Card(child: ListTile(leading: const Icon(Icons.fact_check), title: const Text('Overall attendance'), subtitle: Text((data!['overall_attendance'] as num).toStringAsFixed(2) + '% · ' + (data?['overall_status'] ?? '').toString()))),
-        creditCard(), attendanceCards(),
+      : RefreshIndicator(onRefresh: load, child: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 28), children: [
+        Container(
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(colors: [Color(0xFF173B78), Color(0xFF2457C5)]),
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: Row(children: [
+            Container(width: 52, height: 52,
+              decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.16), borderRadius: BorderRadius.circular(16)),
+              child: const Icon(Icons.school_outlined, color: Colors.white, size: 29)),
+            const SizedBox(width: 14),
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text((data?['name'] ?? data?['student_name'] ?? data?['hod'] ?? data?['counsellor'] ?? widget.userId).toString(),
+                style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 5),
+              Text(widget.role.toUpperCase() + '  ·  Account ' + widget.userId,
+                style: const TextStyle(color: Color(0xFFDCE8FF), fontSize: 11)),
+              if (data?['student_id'] != null) Text('Registration: ' + data!['student_id'].toString(),
+                style: const TextStyle(color: Color(0xFFDCE8FF), fontSize: 11)),
+            ])),
+          ]),
+        ),
+        hodOverview(),
+        if (data?['overall_attendance'] is num) Card(child: ListTile(
+          leading: const Icon(Icons.fact_check, color: Color(0xFF2457C5)),
+          title: const Text('Overall attendance', style: TextStyle(fontWeight: FontWeight.w700)),
+          subtitle: Text((data!['overall_attendance'] as num).toStringAsFixed(2) + '% · ' + (data?['overall_status'] ?? '').toString()))),
+        if (widget.role != 'hod') creditCard(),
+        if (widget.role != 'hod' && ((data?['subjects'] as List?)?.isNotEmpty ?? false))
+          sectionHeading('Attendance', 'Subject-wise attendance summary', Icons.fact_check_outlined),
+        attendanceCards(),
+        if (widget.role == 'hod' || widget.role == 'counsellor') sectionHeading('Students', 'Browse available student records', Icons.groups_outlined),
         if (widget.role == 'hod' || widget.role == 'counsellor') staffList(),
         if (widget.role == 'hod' || widget.role == 'counsellor') const AgentReviewWidget(),
-        if (widget.role == 'hod') Card(child: ListTile(title: const Text('Students below 75%'), trailing: Text(((data?['risk_students'] as List?)?.length ?? 0).toString()))),
+        if (widget.role == 'hod') sectionHeading('Data management', 'Import verified college records', Icons.upload_file_outlined),
         rosterImporter(),
         attendanceImporter(),
         if (widget.role == 'hod') const HodTools(),
+        if (widget.role == 'hod' || widget.role == 'counsellor') sectionHeading('Parent communication', 'Share images and updates securely', Icons.forum_outlined),
         imageComposer(),
         messagingComposer(),
         messageInbox(),
         voiceMessagesWidget(),
         imageInboxWidget(),
-
-        const SizedBox(height: 12), const Text('Green ≥85% · Amber 75–84.99% · Red <75%', textAlign: TextAlign.center)
+        const SizedBox(height: 12),
+        const Text('GOOD ≥85%  ·  NEEDS ATTENTION 75–84.99%  ·  ALERT <75%',
+          textAlign: TextAlign.center, style: TextStyle(fontSize: 11, color: Color(0xFF64748B), fontWeight: FontWeight.w600))
       ])));
 }
