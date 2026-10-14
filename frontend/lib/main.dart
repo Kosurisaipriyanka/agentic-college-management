@@ -71,21 +71,138 @@ class _LoginPageState extends State<LoginPage> {
   @override
   void dispose() { id.dispose(); password.dispose(); super.dispose(); }
   @override
-  Widget build(BuildContext context) => Scaffold(body: Center(child: ConstrainedBox(
-    constraints: const BoxConstraints(maxWidth: 430), child: SingleChildScrollView(padding: const EdgeInsets.all(24),
-    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      const Icon(Icons.school, size: 68, color: Color(0xFF2457C5)),
-      Text('College Management', style: Theme.of(context).textTheme.headlineMedium, textAlign: TextAlign.center),
-      const SizedBox(height: 8), const Text('Sign in with your college account.', textAlign: TextAlign.center),
-      const SizedBox(height: 28),
-      TextField(controller: id, decoration: const InputDecoration(labelText: 'User ID', border: OutlineInputBorder())),
-      const SizedBox(height: 12),
-      TextField(controller: password, obscureText: true, decoration: const InputDecoration(labelText: 'Password', border: OutlineInputBorder()), onSubmitted: (_) => login()),
-      if (error.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 12), child: Text(error, style: const TextStyle(color: Colors.red))),
-      const SizedBox(height: 16),
-      FilledButton(onPressed: loading ? null : login, child: Text(loading ? 'Signing in…' : 'Sign in')),
-      const SizedBox(height: 10), const Text('If you cannot sign in, ask the college administrator to provision your account.', textAlign: TextAlign.center)
-    ])))));
+  Widget build(BuildContext context) => Scaffold(
+    body: Container(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFFEAF0FF), Color(0xFFF7F8FC), Color(0xFFF1ECFF)],
+        ),
+      ),
+      child: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 430),
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(22),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.fromLTRB(22, 28, 22, 26),
+                    decoration: BoxDecoration(
+                      gradient: const LinearGradient(
+                        colors: [Color(0xFF173B78), Color(0xFF4B5ED7)],
+                      ),
+                      borderRadius: BorderRadius.circular(26),
+                      boxShadow: const [BoxShadow(
+                        color: Color(0x22173B78), blurRadius: 22, offset: Offset(0, 10),
+                      )],
+                    ),
+                    child: const Column(
+                      children: [
+                        CircleAvatar(
+                          radius: 34,
+                          backgroundColor: Color(0x33FFFFFF),
+                          child: Icon(Icons.school_rounded, size: 38, color: Colors.white),
+                        ),
+                        SizedBox(height: 16),
+                        Text(
+                          'College Connect',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: Colors.white, fontSize: 25, fontWeight: FontWeight.w800),
+                        ),
+                        SizedBox(height: 7),
+                        Text(
+                          'Attendance • Support • Student progress',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: Color(0xFFDCE8FF), fontSize: 12),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 22),
+                  Card(
+                    margin: EdgeInsets.zero,
+                    child: Padding(
+                      padding: const EdgeInsets.all(20),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          const Text('Welcome back',
+                            style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: Color(0xFF172B4D))),
+                          const SizedBox(height: 6),
+                          const Text('Sign in using the account provided by your college.',
+                            style: TextStyle(color: Color(0xFF64748B), height: 1.4)),
+                          const SizedBox(height: 22),
+                          TextField(
+                            controller: id,
+                            textInputAction: TextInputAction.next,
+                            decoration: const InputDecoration(
+                              labelText: 'College user ID',
+                              prefixIcon: Icon(Icons.badge_outlined),
+                            ),
+                          ),
+                          const SizedBox(height: 13),
+                          TextField(
+                            controller: password,
+                            obscureText: true,
+                            decoration: const InputDecoration(
+                              labelText: 'Password',
+                              prefixIcon: Icon(Icons.lock_outline_rounded),
+                            ),
+                            onSubmitted: (_) => login(),
+                          ),
+                          if (error.isNotEmpty)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 12),
+                              child: Text(error, style: const TextStyle(color: Color(0xFFB42318))),
+                            ),
+                          const SizedBox(height: 20),
+                          SizedBox(
+                            height: 50,
+                            child: FilledButton.icon(
+                              onPressed: loading ? null : login,
+                              icon: loading
+                                ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                                : const Icon(Icons.login_rounded),
+                              label: Text(loading ? 'Signing in…' : 'Sign in securely'),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  const Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(Icons.shield_outlined, size: 16, color: Color(0xFF64748B)),
+                      SizedBox(width: 6),
+                      Flexible(
+                        child: Text(
+                          'Student • Parent • Counsellor • HOD',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(fontSize: 12, color: Color(0xFF64748B), fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'Need access? Contact your college administrator to activate your account.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 12, color: Color(0xFF64748B), height: 1.4),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
 }
 
 class DashboardPage extends StatefulWidget {
