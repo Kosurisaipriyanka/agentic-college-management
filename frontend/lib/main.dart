@@ -691,27 +691,87 @@ class _DashboardPageState extends State<DashboardPage> {
       ])))
       : RefreshIndicator(onRefresh: load, child: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 28), children: [
         Container(
-          padding: const EdgeInsets.all(18),
+          width: double.infinity,
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 22),
           decoration: BoxDecoration(
-            gradient: const LinearGradient(colors: [Color(0xFF173B78), Color(0xFF2457C5)]),
-            borderRadius: BorderRadius.circular(20),
+            gradient: const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [Color(0xFF173B78), Color(0xFF3159C9), Color(0xFF6656CE)],
+            ),
+            borderRadius: BorderRadius.circular(24),
+            boxShadow: const [BoxShadow(
+              color: Color(0x1F173B78), blurRadius: 18, offset: Offset(0, 8),
+            )],
           ),
-          child: Row(children: [
-            Container(width: 52, height: 52,
-              decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.16), borderRadius: BorderRadius.circular(16)),
-              child: const Icon(Icons.school_outlined, color: Colors.white, size: 29)),
-            const SizedBox(width: 14),
-            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text((data?['name'] ?? data?['student_name'] ?? data?['hod'] ?? data?['counsellor'] ?? widget.userId).toString(),
-                style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w800)),
-              const SizedBox(height: 5),
-              Text(widget.role.toUpperCase() + '  ·  Account ' + widget.userId,
-                style: const TextStyle(color: Color(0xFFDCE8FF), fontSize: 11)),
-              if (data?['student_id'] != null) Text('Registration: ' + data!['student_id'].toString(),
-                style: const TextStyle(color: Color(0xFFDCE8FF), fontSize: 11)),
-            ])),
-          ]),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(children: [
+                Container(
+                  width: 48,
+                  height: 48,
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.16),
+                    borderRadius: BorderRadius.circular(15),
+                    border: Border.all(color: Colors.white.withValues(alpha: 0.18)),
+                  ),
+                  child: Icon(
+                    widget.role == 'student' ? Icons.school_rounded
+                      : widget.role == 'parent' ? Icons.family_restroom_rounded
+                      : widget.role == 'counsellor' ? Icons.support_agent_rounded
+                      : Icons.admin_panel_settings_rounded,
+                    color: Colors.white, size: 27,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      widget.role == 'hod' ? 'Department portal'
+                        : widget.role == 'counsellor' ? 'Counsellor portal'
+                        : widget.role == 'parent' ? 'Parent portal' : 'Student portal',
+                      style: const TextStyle(color: Color(0xFFDCE8FF), fontSize: 12, fontWeight: FontWeight.w600),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      (data?['name'] ?? data?['student_name'] ?? data?['hod'] ?? data?['counsellor'] ?? widget.userId).toString(),
+                      maxLines: 2, overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800),
+                    ),
+                  ],
+                )),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.16), borderRadius: BorderRadius.circular(20)),
+                  child: Text(widget.role.toUpperCase(),
+                    style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800)),
+                ),
+              ]),
+              const SizedBox(height: 18),
+              Text(
+                widget.role == 'student' ? 'Your attendance and progress, all in one place.'
+                  : widget.role == 'parent' ? 'Stay connected with your student and college support team.'
+                  : widget.role == 'counsellor' ? 'Support assigned students and stay connected with parents.'
+                  : 'Review attendance trends and manage verified college records.',
+                style: const TextStyle(color: Colors.white, fontSize: 13, height: 1.4),
+              ),
+              const SizedBox(height: 14),
+              Row(children: [
+                const Icon(Icons.verified_user_outlined, size: 15, color: Color(0xFFDCE8FF)),
+                const SizedBox(width: 6),
+                Expanded(child: Text('Signed in · Account ' + widget.userId,
+                  style: const TextStyle(color: Color(0xFFDCE8FF), fontSize: 11))),
+                if (data?['student_id'] != null)
+                  Flexible(child: Text('ID: ' + data!['student_id'].toString(),
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: Color(0xFFDCE8FF), fontSize: 11))),
+              ]),
+            ],
+          ),
         ),
+        const SizedBox(height: 6),
         hodOverview(),
         if (data?['overall_attendance'] is num) Card(child: ListTile(
           leading: const Icon(Icons.fact_check, color: Color(0xFF2457C5)),
