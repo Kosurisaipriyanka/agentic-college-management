@@ -121,10 +121,10 @@ class _DashboardPageState extends State<DashboardPage> {
   }
 
   Future<void> uploadAttendance() async {
-    final picked = await FilePicker.platform.pickFiles(type: FileType.custom, allowedExtensions: ['csv', 'xlsx']);
-    if (picked == null || picked.files.single.path == null) return;
+    final picked = await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: ['csv', 'xlsx']);
+    if (picked == null || picked.isEmpty || picked.first.path == null) return;
     try {
-      final result = await ApiService.instance.uploadAttendance(File(picked.files.single.path!));
+      final result = await ApiService.instance.uploadAttendance(File(picked.first.path!));
       final errors = (result['errors'] as List?)?.map((e) => e.toString()).take(5).join('\n') ?? '';
       setState(() => importReport = 'File: ' + (result['filename'] ?? '').toString() +
         '\nRows: ' + (result['total_rows'] ?? 0).toString() +
@@ -186,10 +186,10 @@ class _DashboardPageState extends State<DashboardPage> {
 
 
   Future<void> uploadRoster(String endpoint) async {
-    final picked = await FilePicker.platform.pickFiles(type: FileType.custom, allowedExtensions: ['csv', 'xlsx']);
-    if (picked == null || picked.files.single.path == null) return;
+    final picked = await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: ['csv', 'xlsx']);
+    if (picked == null || picked.isEmpty || picked.first.path == null) return;
     try {
-      final result = await ApiService.instance.uploadRoster(endpoint, File(picked.files.single.path!));
+      final result = await ApiService.instance.uploadRoster(endpoint, File(picked.first.path!));
       final errors = (result['errors'] as List?)?.map((e) => e.toString()).take(5).join('\n') ?? '';
       setState(() => rosterReport = 'File: ' + (result['filename'] ?? '').toString() +
         '\nRows: ' + (result['total_rows'] ?? 0).toString() +
