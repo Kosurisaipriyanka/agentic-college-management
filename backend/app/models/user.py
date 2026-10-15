@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String
+from sqlalchemy import Boolean, Column, Integer, String
 from app.database import Base
 
 
@@ -11,3 +11,5 @@ class User(Base):
     email = Column(String, unique=True, nullable=True)
     password_hash = Column(String, nullable=False)
     role = Column(String, nullable=False)
+    # New accounts set this to True until their first password change.
+    must_change_password = Column(Boolean, nullable=False, default=False, server_default="0")
