@@ -7,6 +7,6 @@ void main() {
     expect(find.text('College Connect'), findsOneWidget);
     expect(find.text('College user ID'), findsOneWidget);
     expect(find.text('Password'), findsOneWidget);
-    expect(find.text('Sign in'), findsOneWidget);
+    expect(find.text('Sign in securely'), findsOneWidget);
   });
 }
