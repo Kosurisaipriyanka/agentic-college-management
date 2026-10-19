@@ -24,6 +24,11 @@ class DashboardService {
       throw Exception('Your session expired. Please sign in again.');
     }
 
+    return request(path, token);
+  }
+
+  static Future<Map<String, dynamic>> request(String path, String? token) async {
+    if (token == null || token.isEmpty) throw Exception('Your session expired. Please sign in again.');
     final response = await http.get(
       Uri.parse(baseUrl + path),
       headers: {'Authorization': 'Bearer ' + token},
