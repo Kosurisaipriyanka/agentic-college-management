@@ -18,7 +18,7 @@ Temporary passwords are bcrypt-hashed and never printed or saved in a credential
 
 Run these commands from the `backend` directory after backing up `college.db`.
 
-First, preview student/parent accounts and provide the counsellor workbook:
+First, copy your existing `hod_counsellor_details_prefilled.xlsx` workbook to `backend/import_data/`. The script automatically detects it there. You can also provide the workbook path explicitly. Then preview the accounts:
 
 ```powershell
 python scripts/provision_accounts.py
