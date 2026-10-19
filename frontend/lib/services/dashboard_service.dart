@@ -19,12 +19,7 @@ class DashboardService {
     final path = paths[role];
     if (path == null) throw Exception('Unsupported account role.');
 
-    final token = await _storage.read(key: 'access_token');
-    if (token == null || token.isEmpty) {
-      throw Exception('Your session expired. Please sign in again.');
-    }
-
-    return request(path, token);
+    return loadEndpoint(path);
   }
 
   static Future<Map<String, dynamic>> loadEndpoint(String path) async {
