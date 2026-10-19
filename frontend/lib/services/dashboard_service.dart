@@ -27,7 +27,8 @@ class DashboardService {
     return request(path, token);
   }
 
-  static Future<Map<String, dynamic>> request(String path, String? token) async {
+  static Future<Map<String, dynamic>> loadEndpoint(String path) async {
+    final token = await _storage.read(key: 'access_token');
     if (token == null || token.isEmpty) throw Exception('Your session expired. Please sign in again.');
     final response = await http.get(
       Uri.parse(baseUrl + path),
