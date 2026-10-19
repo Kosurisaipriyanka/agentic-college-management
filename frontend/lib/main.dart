@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'services/api_service.dart';
+import 'student_dashboard.dart';
 
 void main() => runApp(const CollegeApp());
 
@@ -58,7 +59,7 @@ class _LoginScreenState extends State<LoginScreen> {
       Navigator.of(context).pushReplacement(MaterialPageRoute(
         builder: (_) => mustChange
             ? ChangePasswordScreen(role: role)
-            : RoleDashboardScreen(role: role),
+            : (role == 'student' ? const StudentDashboardScreen() : RoleDashboardScreen(role: role)),
       ));
     } on ApiException catch (e) {
       if (mounted) setState(() => _error = e.message);
@@ -194,7 +195,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
       );
       if (!mounted) return;
       Navigator.of(context).pushReplacement(MaterialPageRoute(
-        builder: (_) => RoleDashboardScreen(role: widget.role),
+        builder: (_) => widget.role == 'student' ? const StudentDashboardScreen() : RoleDashboardScreen(role: widget.role),
       ));
     } on ApiException catch (e) {
       if (mounted) setState(() => _error = e.message);
