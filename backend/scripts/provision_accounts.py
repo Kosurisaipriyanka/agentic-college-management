@@ -1,12 +1,13 @@
 """Provision demo student, parent, and counsellor accounts.
 
-Run from backend:
-  python scripts/provision_accounts.py --dry-run
-  python scripts/provision_accounts.py --apply --counsellors path/to/counsellors.xlsx
+Safe workflow from backend/:
+  python scripts/provision_accounts.py
+  python scripts/provision_accounts.py --counsellors "C:\\path\\to\\hod_counsellor_details_prefilled.xlsx"
+  python scripts/provision_accounts.py --apply --counsellors "C:\\path\\to\\hod_counsellor_details_prefilled.xlsx"
 
-Students and parents are derived from the existing SQLite student roster.
-Counsellors are created from a supplied Excel/CSV employee list. Required columns
-are configurable. Temporary passwords are bcrypt-hashed and never printed.
+Without --apply, this is a dry run. The apply operation requires a counsellor
+file unless --students-parents-only is explicitly supplied.
+Temporary passwords are bcrypt-hashed and never printed.
 """
 import argparse
 import sys
@@ -26,6 +27,16 @@ from app.models.counsellor import Counsellor  # noqa: E402
 
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
+EMPLOYEE_ID_HEADERS = (
+    "employee_id", "employee id", "emp_id", "emp id", "employee code",
+    "emp code", "staff id", "staff_id", "faculty id", "faculty_id",
+    "employee number", "employee no", "emp no", "id",
+)
+NAME_HEADERS = (
+    "name", "employee name", "emp name", "staff name", "faculty name",
+    "counsellor name", "full name", "name of employee",
+)
+
 
 def clean(value):
     if pd.isna(value):
@@ -34,11 +45,33 @@ def clean(value):
     return text[:-2] if text.endswith(".0") else text
 
 
+def normalized_header(value):
+    return " ".join(str(value).strip().lower().replace("_", " ").replace("-", " ").split())
+
+
 def initial_password(user_id):
     return f"{user_id}_password"
 
 
-def read_counsellors(path, employee_column, name_column):
+def choose_column(columns, requested, candidates, label):
+    if requested:
+        if requested not in columns:
+            raise ValueError(
+                f"Column {requested!r} not found. Available columns: {list(columns)}"
+            )
+        return requested
+    lookup = {normalized_header(column): column for column in columns}
+    for candidate in candidates:
+        if candidate in lookup:
+            return lookup[candidate]
+    raise ValueError(
+        f"Could not identify the {label} column automatically. "
+        f"Available columns: {list(columns)}. "
+        f"Pass the appropriate --employee-id-column or --name-column value."
+    )
+
+
+def read_counsellors(path, employee_column=None, name_column=None):
     if not path:
         return []
     file_path = Path(path)
@@ -49,35 +82,71 @@ def read_counsellors(path, employee_column, name_column):
         if file_path.suffix.lower() in {".xlsx", ".xls"}
         else pd.read_csv(file_path)
     )
-    missing = {employee_column, name_column} - set(frame.columns)
-    if missing:
-        raise ValueError(
-            f"Missing columns {sorted(missing)}. Available columns: {list(frame.columns)}"
-        )
+    if frame.empty:
+        raise ValueError(f"Counsellor file contains no rows: {file_path}")
+
+    employee_column = choose_column(
+        frame.columns, employee_column, EMPLOYEE_ID_HEADERS, "employee ID"
+    )
+    name_column = choose_column(frame.columns, name_column, NAME_HEADERS, "name")
+
     records, seen = [], set()
-    for _, row in frame.iterrows():
+    for row_number, (_, row) in enumerate(frame.iterrows(), start=2):
         employee_id, name = clean(row[employee_column]), clean(row[name_column])
-        if not employee_id or not name:
+        if not employee_id and not name:
             continue
+        if not employee_id or not name:
+            raise ValueError(
+                f"Counsellor row {row_number} has a missing employee ID or name."
+            )
         if employee_id in seen:
             raise ValueError(f"Duplicate counsellor employee ID: {employee_id}")
         seen.add(employee_id)
         records.append((employee_id, name))
+
+    if not records:
+        raise ValueError("No valid counsellor rows found in the supplied file.")
     return records
 
 
 def main():
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--apply", action="store_true", help="Write changes; default is dry-run.")
-    parser.add_argument("--counsellors", help="Counsellor .xlsx/.xls/.csv employee list.")
-    parser.add_argument("--employee-id-column", default="employee_id")
-    parser.add_argument("--name-column", default="name")
+    parser = argparse.ArgumentParser(
+        description="Create student, parent, and counsellor demo accounts."
+    )
+    parser.add_argument(
+        "--apply", action="store_true",
+        help="Write changes. Without this flag, run a read-only dry run."
+    )
+    parser.add_argument(
+        "--counsellors", help="Counsellor .xlsx/.xls/.csv employee list."
+    )
+    parser.add_argument(
+        "--employee-id-column", default=None,
+        help="Exact employee ID column heading (auto-detected by default)."
+    )
+    parser.add_argument(
+        "--name-column", default=None,
+        help="Exact counsellor name column heading (auto-detected by default)."
+    )
+    parser.add_argument(
+        "--students-parents-only", action="store_true",
+        help="Explicitly allow applying student/parent accounts without counsellor data."
+    )
     parser.add_argument("--department", default="Internet of Things")
     args = parser.parse_args()
+
+    if args.apply and not args.counsellors and not args.students_parents_only:
+        parser.error(
+            "--apply requires --counsellors so all requested roles can be provisioned. "
+            "Use --students-parents-only only if you intentionally want to skip counsellors."
+        )
 
     counsellors = read_counsellors(
         args.counsellors, args.employee_id_column, args.name_column
     )
+    if args.apply and not counsellors and not args.students_parents_only:
+        parser.error("No counsellors were loaded; refusing to perform a partial apply.")
+
     db = SessionLocal()
     counts = {
         "student_created": 0, "student_existing": 0,
@@ -89,12 +158,16 @@ def main():
         if not students:
             raise RuntimeError("No students found in SQLite. Import the student roster first.")
 
-        # Validate all requested identifiers before writing anything.
         planned = []
+        seen_student_ids = set()
         for student in students:
             sid = clean(student.student_id)
             if not sid:
                 raise ValueError(f"Student row {student.id} has an empty registration ID.")
+            if sid in seen_student_ids:
+                raise ValueError(f"Duplicate student registration ID in database: {sid}")
+            seen_student_ids.add(sid)
+
             student_user = db.query(User).filter(User.user_id == sid).first()
             if student_user and student_user.role != "student":
                 raise ValueError(f"User ID {sid} already exists with role {student_user.role!r}.")
@@ -107,14 +180,19 @@ def main():
         for employee_id, _ in counsellors:
             user = db.query(User).filter(User.user_id == employee_id).first()
             if user and user.role != "counsellor":
-                raise ValueError(f"Employee ID {employee_id} already belongs to role {user.role!r}.")
+                raise ValueError(
+                    f"Employee ID {employee_id} already belongs to role {user.role!r}."
+                )
 
-        print("Account provisioning preview")
+        print("Account provisioning preview (passwords are never printed)")
         print(f"Students found: {len(students)}")
-        print(f"Counsellors in supplied file: {len(counsellors)}")
+        print(f"Counsellors found: {len(counsellors)}")
+        print(f"Student/parent accounts planned: {len(planned) * 2}")
         print(f"Mode: {'APPLY' if args.apply else 'DRY RUN — no database changes'}")
         if not args.apply:
-            print("Review this summary, back up college.db, then rerun with --apply.")
+            print("No changes made. Back up college.db before applying.")
+            if not counsellors:
+                print("Counsellor accounts are not included: supply the counsellor workbook.")
             return
 
         for student, sid in planned:
@@ -132,12 +210,11 @@ def main():
                 )
                 db.add(existing_user)
                 db.flush()
-                student.user_id = existing_user.id
                 counts["student_created"] += 1
             else:
                 counts["student_existing"] += 1
-                # Keep existing credentials unchanged. Only fix the profile link.
-                student.user_id = existing_user.id
+            # Always link the student profile to the registration-number account.
+            student.user_id = existing_user.id
 
             parent_id = f"PAR{sid}"
             parent_user = db.query(User).filter(User.user_id == parent_id).first()
@@ -164,7 +241,7 @@ def main():
                     phone=student.parent_phone,
                 ))
             elif parent_record.user_id != parent_user.id:
-                # This demo provisions one parent login per student.
+                # The requested demo convention is one parent login per student.
                 parent_record.user_id = parent_user.id
 
         for employee_id, name in counsellors:

@@ -1,5 +1,9 @@
 # Account provisioning and first-login password change
 
+## Current state
+
+The provisioning script has already completed a dry run against the local database in the developer's environment and found 78 students. That dry run found zero counsellors because no counsellor workbook was passed. A dry run makes no database changes; no new accounts have been created by that command.
+
 ## Temporary login format
 
 New student accounts use the registration number as username, e.g. `2300100026`; the initial password is `2300100026_password`.
@@ -8,19 +12,38 @@ Parent usernames are `PAR` plus the registration number, e.g. `PAR2300100026`; t
 
 Counsellor usernames are employee IDs from the counsellor workbook; the initial password is `<employee_id>_password`.
 
-Temporary passwords are bcrypt-hashed and never written to files or printed by the script. New accounts must change their password on first login. These ID-based passwords are for controlled demos only.
+Temporary passwords are bcrypt-hashed and never printed or saved in a credentials file. Newly created accounts must change their password on first login. These predictable ID-based passwords are only suitable for a controlled demo.
 
-## Provisioning
+## Provisioning workflow
 
-Run from the backend directory after backing up `college.db`:
+Run these commands from the `backend` directory after backing up `college.db`.
+
+First, preview student/parent accounts and provide the counsellor workbook:
 
 ```powershell
 python scripts/provision_accounts.py
-python scripts/provision_accounts.py --counsellors "C:\path\to\counsellors.xlsx" --employee-id-column "Employee ID" --name-column "Name"
-python scripts/provision_accounts.py --apply --counsellors "C:\path\to\counsellors.xlsx" --employee-id-column "Employee ID" --name-column "Name"
+python scripts/provision_accounts.py --counsellors "C:\path\to\hod_counsellor_details_prefilled.xlsx"
 ```
 
-The first command is a dry run and makes no database changes. Student and parent accounts are based on the students already in SQLite. Counsellor accounts are only created from the supplied employee list. Use the exact column names present in that file. The script does not reset credentials for accounts that already exist.
+The script tries to detect common employee-ID and name headings automatically, including `Employee ID`, `Emp ID`, `Staff ID`, `Faculty ID`, and `Counsellor Name`. If your workbook uses different headings, pass their exact names:
+
+```powershell
+python scripts/provision_accounts.py --counsellors "C:\path\to\hod_counsellor_details_prefilled.xlsx" --employee-id-column "Exact Employee ID Heading" --name-column "Exact Name Heading"
+```
+
+Only after reviewing the dry-run output and backing up the database, apply the accounts:
+
+```powershell
+python scripts/provision_accounts.py --apply --counsellors "C:\path\to\hod_counsellor_details_prefilled.xlsx"
+```
+
+The script refuses to apply a full provisioning run if no counsellor file is supplied. If you intentionally want to create only student and parent accounts first, use the explicit opt-in:
+
+```powershell
+python scripts/provision_accounts.py --apply --students-parents-only
+```
+
+This opt-in skips counsellor accounts; use the full command later to provision counsellors. Existing accounts are not assigned a new password by default. The script validates IDs and roles before writing, uses a transaction, and rolls back on failure.
 
 ## Password change API
 
@@ -37,8 +60,8 @@ Change password: `POST /auth/change-password` with a valid bearer token and JSON
 
 The new password must be at least 12 characters and different from the current password. On success, the password is bcrypt-hashed and the first-login flag is cleared.
 
-While `must_change_password` is true, normal protected endpoints return HTTP 403 with error code `PASSWORD_CHANGE_REQUIRED`. The password-change endpoint remains available so users can complete the required step.
+While `must_change_password` is true, normal protected endpoints using the shared `get_current_user` / `require_role` dependencies return HTTP 403 with error code `PASSWORD_CHANGE_REQUIRED`. The password-change endpoint remains available so users can complete the required step. Any route using custom authentication must also enforce the same flag.
 
-## Existing databases
+## Existing SQLite databases
 
-On application startup, a missing `must_change_password` column is added to the existing SQLite `users` table. Existing accounts default to false; the provisioning script enables the flag for new accounts only.
+On application startup, a missing `must_change_password` column is added to the existing SQLite `users` table. Existing accounts default to false; the provisioning script enables the flag for newly created accounts.
