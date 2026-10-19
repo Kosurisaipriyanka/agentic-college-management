@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'services/api_service.dart';
 import 'student_dashboard.dart';
 import 'parent_dashboard.dart';
+import 'counsellor_dashboard.dart';
 
 void main() => runApp(const CollegeApp());
 
@@ -60,7 +61,7 @@ class _LoginScreenState extends State<LoginScreen> {
       Navigator.of(context).pushReplacement(MaterialPageRoute(
         builder: (_) => mustChange
             ? ChangePasswordScreen(role: role)
-            : (role == 'student' ? const StudentDashboardScreen() : role == 'parent' ? const ParentDashboardScreen() : RoleDashboardScreen(role: role)),
+            : (role == 'student' ? const StudentDashboardScreen() : role == 'parent' ? const ParentDashboardScreen() : role == 'counsellor' ? const CounsellorDashboardScreen() : RoleDashboardScreen(role: role)),
       ));
     } on ApiException catch (e) {
       if (mounted) setState(() => _error = e.message);
@@ -196,7 +197,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
       );
       if (!mounted) return;
       Navigator.of(context).pushReplacement(MaterialPageRoute(
-        builder: (_) => widget.role == 'student' ? const StudentDashboardScreen() : widget.role == 'parent' ? const ParentDashboardScreen() : RoleDashboardScreen(role: widget.role),
+        builder: (_) => widget.role == 'student' ? const StudentDashboardScreen() : widget.role == 'parent' ? const ParentDashboardScreen() : widget.role == 'counsellor' ? const CounsellorDashboardScreen() : RoleDashboardScreen(role: widget.role),
       ));
     } on ApiException catch (e) {
       if (mounted) setState(() => _error = e.message);
