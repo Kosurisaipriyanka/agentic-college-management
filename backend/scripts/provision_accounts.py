@@ -118,7 +118,7 @@ def main():
         help="Write changes. Without this flag, run a read-only dry run."
     )
     parser.add_argument(
-        "--counsellors", help="Counsellor .xlsx/.xls/.csv employee list."
+        "--counsellors", help="Counsellor .xlsx/.xls/.csv employee list. If omitted, checks backend/import_data/hod_counsellor_details_prefilled.xlsx."
     )
     parser.add_argument(
         "--employee-id-column", default=None,
@@ -134,6 +134,13 @@ def main():
     )
     parser.add_argument("--department", default="Internet of Things")
     args = parser.parse_args()
+
+    # Convenience: use the known workbook filename if it has been copied locally.
+    # The workbook is ignored by Git and must not be committed.
+    if not args.counsellors:
+        default_workbook = BACKEND_DIR / "import_data" / "hod_counsellor_details_prefilled.xlsx"
+        if default_workbook.exists():
+            args.counsellors = str(default_workbook)
 
     if args.apply and not args.counsellors and not args.students_parents_only:
         parser.error(
