@@ -9,7 +9,7 @@ class _HodDashboardScreenState extends State<HodDashboardScreen> {
  late Future<Map<String,dynamic>> future;
  late Future<Map<String,dynamic>> academicFuture;
  @override void initState(){super.initState();future=DashboardService.load('hod');academicFuture=DashboardService.loadEndpoint('/hod/academic-risk');}
- void reload(){setState(()=>{future=DashboardService.load('hod'),academicFuture=DashboardService.loadEndpoint('/hod/academic-risk')});}
+ void reload(){setState((){future=DashboardService.load('hod');academicFuture=DashboardService.loadEndpoint('/hod/academic-risk');});}
  @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('HOD Dashboard'),actions:[IconButton(onPressed:reload,icon:const Icon(Icons.refresh))]),body:FutureBuilder<Map<String,dynamic>>(future:future,builder:(context,snap){
  if(snap.connectionState==ConnectionState.waiting)return const Center(child:CircularProgressIndicator());
  if(snap.hasError)return Center(child:Padding(padding:const EdgeInsets.all(20),child:Column(mainAxisSize:MainAxisSize.min,children:[Text('Could not load HOD dashboard: '+snap.error.toString()),FilledButton(onPressed:reload,child:const Text('Retry'))])));
