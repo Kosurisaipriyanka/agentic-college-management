@@ -376,7 +376,7 @@ class _VoiceMessageScreenState extends State<VoiceMessageScreen> {
                   const Text('No voice messages received yet.')
                 else
                   ..._received.map((message) => _voiceCard(message, sent: false)),
-
+              ],
             ),
     );
   }
