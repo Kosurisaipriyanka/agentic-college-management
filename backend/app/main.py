@@ -1,3 +1,5 @@
+import os
+
 from sqlalchemy import inspect, text
 from fastapi import FastAPI
 
@@ -40,7 +42,10 @@ ensure_password_change_column()
 
 app = FastAPI(title="Agentic College Management System", version="1.1.0")
 app.include_router(attendance_router)
-app.include_router(test_data_router)
+# Seed/test endpoints create accounts with development credentials. Keep them
+# disabled unless a developer explicitly enables them in a local .env file.
+if os.getenv("ENABLE_TEST_DATA_ROUTES", "false").strip().lower() in {"1", "true", "yes"}:
+    app.include_router(test_data_router)
 app.include_router(students_router)
 app.include_router(auth_router)
 app.include_router(student_router)
