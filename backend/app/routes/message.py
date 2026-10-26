@@ -113,10 +113,17 @@ def send_message(
                        "and a counsellor in the same department"
             )
 
+        message_text = data.message.strip()
+        if not message_text:
+            raise HTTPException(
+                status_code=400,
+                detail="Message cannot be empty"
+            )
+
         new_message = Message(
             sender_id=sender.id,
             receiver_id=receiver.id,
-            message=data.message.strip(),
+            message=message_text,
             status="SENT"
         )
 
