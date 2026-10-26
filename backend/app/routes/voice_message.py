@@ -16,7 +16,6 @@ from app.models.voice_message import VoiceMessage
 from app.utils.auth_utils import get_current_user
 from fastapi.responses import FileResponse
 import mimetypes
-from app.services.transcription import transcribe_audio
 from pydantic import BaseModel, Field
 from app.models.message import Message
 
@@ -456,6 +455,10 @@ def transcribe_voice_message(
                 status_code=404,
                 detail="Audio file not found on server"
             )
+
+        # Import Whisper only when transcription is requested so API startup and
+        # ordinary tests do not need to load the heavyweight ML dependency.
+        from app.services.transcription import transcribe_audio
 
         transcript = transcribe_audio(
             str(file_path),
