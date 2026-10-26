@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 
 from app.database import SessionLocal
 from app.models.student import Student
@@ -14,76 +14,71 @@ router = APIRouter(
 
 
 def get_status(percentage: float):
-
     if percentage >= 85:
         return "GOOD"
-
     elif percentage >= 75:
         return "NEEDS ATTENTION"
-
-    else:
-        return "ALERT"
+    return "ALERT"
 
 
 @router.get("/dashboard")
 def student_dashboard(
     current_user=Depends(require_role("student"))
 ):
-
     db = SessionLocal()
-
     try:
-
         user = db.query(User).filter(
             User.user_id == current_user["user_id"]
         ).first()
+        if not user:
+            raise HTTPException(status_code=404, detail="Student account not found")
 
         student = db.query(Student).filter(
             Student.user_id == user.id
         ).first()
+        if not student:
+            raise HTTPException(
+                status_code=404,
+                detail="Student profile is not linked to this account"
+            )
 
         attendance_records = db.query(
-            Attendance,
-            Subject
+            Attendance, Subject
         ).join(
-            Subject,
-            Attendance.subject_id == Subject.id
+            Subject, Attendance.subject_id == Subject.id
         ).filter(
             Attendance.student_id == student.id
         ).all()
 
-        subjects = []
-
-        for attendance, subject in attendance_records:
-
-            subjects.append({
+        subjects = [
+            {
                 "subject_code": subject.code,
                 "subject_name": subject.name,
                 "attendance_percentage": attendance.percentage,
-                "status": get_status(attendance.percentage)
-            })
+                "status": get_status(attendance.percentage),
+            }
+            for attendance, subject in attendance_records
+        ]
 
-        if subjects:
-
-            overall_attendance = sum(
-                item["attendance_percentage"]
-                for item in subjects
-            ) / len(subjects)
-
-        else:
-            overall_attendance = 0
+        total_conducted = sum(
+            attendance.classes_conducted
+            for attendance, subject in attendance_records
+        )
+        total_attended = sum(
+            attendance.classes_attended
+            for attendance, subject in attendance_records
+        )
+        overall_attendance = (
+            total_attended / total_conducted * 100
+            if total_conducted > 0 else 0
+        )
 
         return {
             "student_id": student.student_id,
             "name": user.name,
-            "overall_attendance": round(
-                overall_attendance, 2
-            ),
-            "overall_status": get_status(
-                overall_attendance
-            ),
-            "subjects": subjects
+            "overall_attendance": round(overall_attendance, 2),
+            "overall_status": get_status(overall_attendance),
+            "subjects": subjects,
         }
-
     finally:
         db.close()
