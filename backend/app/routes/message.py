@@ -16,6 +16,14 @@ from app.models.student_counsellor_assignment import StudentCounsellorAssignment
 from app.models.image_message import ImageMessage
 from app.utils.auth_utils import get_current_user
 
+def clean_message_text(message: str) -> str:
+    """Normalize user message text and reject whitespace-only messages."""
+    message_text = message.strip()
+    if not message_text:
+        raise HTTPException(status_code=400, detail="Message cannot be empty")
+    return message_text
+
+
 router = APIRouter(
     prefix="/messages",
     tags=["Messages"]
@@ -123,10 +131,12 @@ def send_message(
                        "and a counsellor in the same department"
             )
 
+        message_text = clean_message_text(data.message)
+
         new_message = Message(
             sender_id=sender.id,
             receiver_id=receiver.id,
-            message=data.message.strip(),
+            message=message_text,
             status="SENT"
         )
 

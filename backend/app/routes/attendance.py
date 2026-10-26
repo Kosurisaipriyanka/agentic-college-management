@@ -45,6 +45,31 @@ ATTENDED_COLUMNS = [
 ]
 
 
+def validate_class_count_columns(available_columns):
+    """Require matching class-count columns so weighted attendance stays valid."""
+    available = set(available_columns)
+    pairs = list(zip(CONDUCTED_COLUMNS, ATTENDED_COLUMNS))
+    present_pairs = [
+        (conducted, attended)
+        for conducted, attended in pairs
+        if conducted in available or attended in available
+    ]
+    if not present_pairs:
+        raise ValueError(
+            "Class-count columns are required to calculate overall attendance accurately"
+        )
+    missing = []
+    for conducted, attended in present_pairs:
+        if conducted not in available:
+            missing.append(conducted)
+        if attended not in available:
+            missing.append(attended)
+    if missing:
+        raise ValueError(
+            "Matching class-count columns are missing: " + ", ".join(missing)
+        )
+
+
 def get_number(value, field_name):
     """Convert a value to a finite number or reject it."""
     if pd.isna(value) or str(value).strip() == "":
@@ -166,6 +191,11 @@ async def upload_attendance(
                     "missing_columns": missing_columns
                 }
             )
+
+        try:
+            validate_class_count_columns(df.columns)
+        except ValueError as column_error:
+            raise HTTPException(status_code=400, detail=str(column_error))
 
         # Create an import history record.
         sync = AttendanceSync(
