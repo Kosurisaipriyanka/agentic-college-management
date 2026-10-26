@@ -10,6 +10,9 @@ FastAPI backend for student, parent, counsellor and HOD attendance workflows.
 - Degree-credit progress with explicit pending verification and HOD updates
 - Human-in-the-loop attendance agent: verified database facts, deterministic risk rules, optional local Ollama wording, and staff review
 
+## Attendance import file format
+The HOD attendance upload requires these columns: `student_uni_id`, `coursecode`, and `attendance_percentage`. To calculate weighted overall attendance correctly, include at least one complete matching class-count pair from the ERP export: `l_actual_conducted` with `l_attended`, `t_actual_conducted` with `t_attended`, `p_actual_conducted` with `p_attended`, or `s_actual_conducted` with `s_attended`. If a count column is present, its matching column must also be present. Upload one course file at a time and review skipped-row errors.
+
 ## Intentionally excluded
 Marks/grades, backlog records or predictions, course-registration data/features, faculty-management details, and faculty-course mapping.
 

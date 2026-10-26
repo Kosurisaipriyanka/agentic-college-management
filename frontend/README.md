@@ -18,6 +18,17 @@ flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8000
 
 Use `http://10.0.2.2:8000` for the Android emulator, `http://127.0.0.1:8000` for desktop/iOS simulator, or your computer's LAN IP for a physical phone. The phone and backend computer must be on the same network. Do not use a public server URL over plain HTTP.
 
+### Windows desktop setup (one-time)
+The repository does not store generated Windows runner files. On Windows, install Visual Studio with the **Desktop development with C++** workload. After your local Git changes are synchronized, open PowerShell in this folder and run:
+
+```powershell
+flutter create --platforms=windows .
+flutter doctor -v
+flutter run -d windows --dart-define=API_BASE_URL=http://127.0.0.1:8000
+```
+
+The Windows runner must be generated locally. Do not run `flutter create` while Git reports unresolved merge conflicts. Desktop plugin support can vary, so verify voice recording and secure storage on your own Windows machine.
+
 ## Platform permissions for voice features
 - Android: in `android/app/src/main/AndroidManifest.xml`, add `<uses-permission android:name="android.permission.RECORD_AUDIO" />` above the `<application>` element.
 - iOS: in `ios/Runner/Info.plist`, add `NSMicrophoneUsageDescription` and `NSSpeechRecognitionUsageDescription` with clear explanations of why the app records audio and transcribes speech.

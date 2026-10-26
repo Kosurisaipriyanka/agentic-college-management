@@ -20,3 +20,4 @@ def test_application_imports_and_exposes_core_routes():
     assert "/hod/import-subjects" in paths
     assert "/test-data/create-user" not in paths
     assert "/students/import" not in paths
+    assert not any(path.startswith("/marks") for path in paths)
