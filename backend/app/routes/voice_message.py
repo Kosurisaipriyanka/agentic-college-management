@@ -253,6 +253,38 @@ def get_received_voice_messages(
         db.close()
 
 
+
+@router.get("/sent")
+def get_sent_voice_messages(current_user=Depends(get_current_user)):
+    db = SessionLocal()
+    try:
+        if current_user["role"] not in ("parent", "counsellor"):
+            raise HTTPException(status_code=403, detail="Only parents and counsellors can view voice messages")
+        user = get_user(db, current_user["user_id"])
+        if not user or user.role != current_user["role"]:
+            raise HTTPException(status_code=401, detail="User account not found or role mismatch")
+        messages = db.query(VoiceMessage).filter(
+            VoiceMessage.sender_id == user.id
+        ).order_by(VoiceMessage.sent_at.desc()).all()
+        result = []
+        for msg in messages:
+            receiver = db.query(User).filter(User.id == msg.receiver_id).first()
+            if not receiver or not can_communicate(db, user, receiver):
+                continue
+            result.append({
+                "voice_message_id": msg.id,
+                "receiver_user_id": receiver.user_id,
+                "sender_user_id": user.user_id,
+                "audio_url": f"/voice-messages/{msg.id}/audio",
+                "transcript": msg.transcript,
+                "sent_at": msg.sent_at,
+                "status": msg.status
+            })
+        return {"user_id": user.user_id, "total_messages": len(result), "messages": result}
+    finally:
+        db.close()
+
+
 @router.get("/{voice_message_id}/audio")
 def play_voice_message(
     voice_message_id: int,
