@@ -8,7 +8,7 @@ FastAPI backend for student, parent, counsellor and HOD attendance workflows.
 - Parent/counsellor text and voice messaging, counselling notes, and secure HOD/counsellor-to-parent image messages
 - HOD attendance risk summaries, import history, and counsellor assignment management
 - Degree-credit progress with explicit pending verification and HOD updates
-- Human-in-the-loop attendance agent: verified database facts, deterministic risk rules, optional local Ollama wording, and staff review
+- Human-in-the-loop attendance agent: verified database facts, deterministic risk rules, conditional lightweight local Ollama wording, and staff review
 
 ## Attendance import file format
 The HOD attendance upload requires these columns: `student_uni_id`, `coursecode`, and `attendance_percentage`. To calculate weighted overall attendance correctly, include at least one complete matching class-count pair from the ERP export: `l_actual_conducted` with `l_attended`, `t_actual_conducted` with `t_attended`, `p_actual_conducted` with `p_attended`, or `s_actual_conducted` with `s_attended`. If a count column is present, its matching column must also be present. Upload one course file at a time and review skipped-row errors.
@@ -32,7 +32,6 @@ Marks/grades, backlog records or predictions, course-registration data/features,
    ```
 6. Open http://127.0.0.1:8000/docs
 
-
 ## First-time HOD account setup
 Because legacy plaintext passwords are rejected, bootstrap the verified HOD account once before logging into the app. From the `backend` folder in PowerShell, set the actual employee ID from the staff workbook and a new strong password in your terminal (do not put these values in source files):
 
@@ -49,7 +48,7 @@ After the script succeeds, use that ID and password to sign in. The script refus
 Whisper is optional so the API can start without downloading the large speech model dependencies. To enable automatic English/Telugu voice transcription, install the main requirements first, then run `pip install -r requirements-voice.txt` from the `backend` directory. The first transcription may download the Whisper model and can be slow on CPU. If the optional package is missing, the API returns HTTP 503 with setup guidance; voice recording and playback remain separate features.
 
 ## Optional local LLM
-Install Ollama separately and pull the model configured in `.env` (default `qwen3:4b`). If Ollama is unavailable, the workflow uses a rule-based draft. The model does not calculate attendance or send messages. The API only drafts; staff must review and send through the messaging workflow.
+The attendance agent uses a small local model by default: `qwen2.5:1.5b`. Install Ollama, then run `ollama pull qwen2.5:1.5b` once. The LLM is called only when overall or subject attendance is below 85%; for healthy attendance, a simple template is used instead. The model only rewrites the wording—it never calculates attendance, invents student facts, or sends messages. Generation is limited to 128 tokens with low temperature, and the request times out after 12 seconds. If Ollama is unavailable, the system falls back to a deterministic template. Staff must review and approve every draft before it is sent.
 
 ## Agent endpoints
 - `GET /agent/attendance/{student_registration_number}`: attendance summary.
@@ -62,7 +61,7 @@ Install Ollama separately and pull the model configured in `.env` (default `qwen
 - `POST /hod/provision-account`: HOD securely creates/resets a student, parent, or counsellor account using verified IDs; passwords must be at least 12 characters and are stored as bcrypt hashes.
 - `POST /hod/assign-counsellor`: HOD assigns a student to a counsellor using their existing account ID.
 - `GET /credits/{student_registration_number}`: authorized dashboard credit progress.
-- `PUT /credits/{student_registration_number}`: HOD updates verified program type and completed credits.
+- `PUT /credits/{student_registration_number}`: HOD updates verified program type and completed-credit total.
 - `POST /messages/send-image`: HOD or assigned counsellor sends an image to the parent linked to an IoT student.
 - `GET /messages/image/{image_message_id}`: authenticated sender or receiver retrieves an image.
 - `GET /messages/images/received`: parent sees received images; HOD/counsellor see images they sent.
