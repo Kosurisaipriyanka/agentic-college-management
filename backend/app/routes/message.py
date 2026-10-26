@@ -89,6 +89,81 @@ def get_allowed_current_user(db, token_user):
     return user
 
 
+@router.get("/contacts")
+def get_message_contacts(
+    current_user=Depends(get_current_user)
+):
+    """List only parent/counsellor contacts allowed to communicate."""
+    db = SessionLocal()
+    try:
+        user = get_allowed_current_user(db, current_user)
+        contacts = []
+
+        if user.role == "parent":
+            parent = db.query(Parent).filter(
+                Parent.user_id == user.id
+            ).first()
+            if not parent:
+                raise HTTPException(
+                    status_code=404,
+                    detail="Parent profile not found"
+                )
+            student = db.query(Student).filter(
+                Student.id == parent.student_id
+            ).first()
+            if not student:
+                raise HTTPException(
+                    status_code=404,
+                    detail="Linked student not found"
+                )
+            counsellors = (
+                db.query(Counsellor, User)
+                .join(User, Counsellor.user_id == User.id)
+                .all()
+            )
+            for profile, contact_user in counsellors:
+                if normalize_department(profile.department) == normalize_department(student.department):
+                    contacts.append({
+                        "user_id": contact_user.user_id,
+                        "name": contact_user.name,
+                        "role": "counsellor",
+                        "student_id": student.student_id
+                    })
+        else:
+            profile = db.query(Counsellor).filter(
+                Counsellor.user_id == user.id
+            ).first()
+            if not profile:
+                raise HTTPException(
+                    status_code=404,
+                    detail="Counsellor profile not found"
+                )
+            parents = (
+                db.query(Parent, User, Student)
+                .join(User, Parent.user_id == User.id)
+                .join(Student, Parent.student_id == Student.id)
+                .all()
+            )
+            for parent_profile, contact_user, student in parents:
+                if normalize_department(profile.department) == normalize_department(student.department):
+                    contacts.append({
+                        "user_id": contact_user.user_id,
+                        "name": contact_user.name,
+                        "role": "parent",
+                        "student_id": student.student_id,
+                        "student_name": (
+                            db.query(User.name)
+                            .filter(User.id == student.user_id)
+                            .scalar()
+                        ) or "Unknown"
+                    })
+
+        contacts.sort(key=lambda item: (item.get("name") or "").lower())
+        return {"contacts": contacts, "total_contacts": len(contacts)}
+    finally:
+        db.close()
+
+
 @router.post("/send")
 def send_message(
     data: MessageRequest,
