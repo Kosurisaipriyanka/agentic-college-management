@@ -26,6 +26,7 @@ class _VoiceMessageScreenState extends State<VoiceMessageScreen> {
 
   List<Map<String, dynamic>> _contacts = [];
   List<Map<String, dynamic>> _received = [];
+  List<Map<String, dynamic>> _sent = [];
   String? _selectedUserId;
   bool _loading = true;
   bool _recording = false;
@@ -85,9 +86,11 @@ class _VoiceMessageScreenState extends State<VoiceMessageScreen> {
       final results = await Future.wait([
         http.get(Uri.parse('$_baseUrl/messages/contacts'), headers: headers),
         http.get(Uri.parse('$_baseUrl/voice-messages/received'), headers: headers),
+        http.get(Uri.parse('$_baseUrl/voice-messages/sent'), headers: headers),
       ]);
       final contactsData = _json(results[0]);
       final receivedData = _json(results[1]);
+      final sentData = _json(results[2]);
       if (!mounted) return;
       setState(() {
         _contacts = (contactsData['contacts'] as List<dynamic>? ?? [])
@@ -95,6 +98,10 @@ class _VoiceMessageScreenState extends State<VoiceMessageScreen> {
             .map((item) => Map<String, dynamic>.from(item))
             .toList();
         _received = (receivedData['messages'] as List<dynamic>? ?? [])
+            .whereType<Map>()
+            .map((item) => Map<String, dynamic>.from(item))
+            .toList();
+        _sent = (sentData['messages'] as List<dynamic>? ?? [])
             .whereType<Map>()
             .map((item) => Map<String, dynamic>.from(item))
             .toList();
@@ -243,6 +250,19 @@ class _VoiceMessageScreenState extends State<VoiceMessageScreen> {
       if (mounted) setState(() => _error = error.toString().replaceFirst('Exception: ', ''));
     }
   }
+  Future<void> _sendTranscript(Map<String, dynamic> message) async {
+    final id = int.tryParse(message['voice_message_id'].toString());
+    if (id == null) return;
+    try {
+      final token = await _token();
+      final response = await http.post(Uri.parse('$_baseUrl/voice-messages/$id/send-transcript'), headers: {'Authorization': 'Bearer $token'});
+      final data = _json(response);
+      if (!mounted) return;
+      setState(() { _notice = 'Reviewed transcript sent as a text message.'; _error = null; });
+    } catch (error) {
+      if (mounted) setState(() => _error = error.toString().replaceFirst('Exception: ', ''));
+    }
+  }
   String _formatDate(dynamic value) {
     final date = DateTime.tryParse(value?.toString() ?? '')?.toLocal();
     if (date == null) return '';
@@ -251,6 +271,32 @@ class _VoiceMessageScreenState extends State<VoiceMessageScreen> {
     return '${date.day}/${date.month}/${date.year} $hour:$minute ${date.hour >= 12 ? 'PM' : 'AM'}';
   }
 
+  Widget _voiceCard(Map<String, dynamic> message, {required bool sent}) {
+    final id = int.tryParse(message['voice_message_id'].toString());
+    final otherUser = (sent ? message['receiver_user_id'] : message['sender_user_id'])?.toString() ?? 'Contact';
+    final transcript = message['transcript']?.toString();
+    return Card(
+      child: ListTile(
+        leading: IconButton(tooltip: _playingId == id ? 'Pause audio' : 'Play audio', onPressed: () => _playMessage(message), icon: Icon(_playingId == id ? Icons.pause_circle : Icons.play_circle)),
+        title: Text(sent ? 'To $otherUser' : 'From $otherUser'),
+        subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(_formatDate(message['sent_at'])),
+          if (transcript != null && transcript.trim().isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Text('Transcript: $transcript')),
+          Wrap(spacing: 8, runSpacing: 4, children: [
+            PopupMenuButton<String>(
+              tooltip: 'Transcribe audio',
+              onSelected: (language) => _transcribe(message, language),
+              itemBuilder: (_) => const [PopupMenuItem(value: 'auto', child: Text('Detect language')), PopupMenuItem(value: 'en', child: Text('English')), PopupMenuItem(value: 'te', child: Text('Telugu'))],
+              child: const Padding(padding: EdgeInsets.symmetric(vertical: 8, horizontal: 4), child: Row(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.translate, size: 18), SizedBox(width: 4), Text('Transcribe')])),
+            ),
+            TextButton.icon(onPressed: transcript == null || transcript.trim().isEmpty ? null : () => _editTranscript(message), icon: const Icon(Icons.edit_note), label: const Text('Review')),
+            if (sent) TextButton.icon(onPressed: transcript == null || transcript.trim().isEmpty ? null : () => _sendTranscript(message), icon: const Icon(Icons.send), label: const Text('Send transcript as text')),
+          ]),
+          if (_transcribing[id] == true) const LinearProgressIndicator(),
+        ]),
+      ),
+    );
+  }
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -319,49 +365,18 @@ class _VoiceMessageScreenState extends State<VoiceMessageScreen> {
                     label: Text(_uploading ? 'Sending…' : _recording ? 'Stop and send recording' : 'Record voice message'),
                   ),
                 const Divider(height: 32),
+                Text('Your sent voice messages', style: Theme.of(context).textTheme.titleLarge),
+                const SizedBox(height: 8),
+                if (_sent.isEmpty) const Text('You have not sent any voice messages yet.')
+                else ..._sent.map((message) => _voiceCard(message, sent: true)),
+                const Divider(height: 32),
                 Text('Received voice messages', style: Theme.of(context).textTheme.titleLarge),
                 const SizedBox(height: 8),
                 if (_received.isEmpty)
                   const Text('No voice messages received yet.')
                 else
-                  ..._received.map((message) {
-                    final id = int.tryParse(message['voice_message_id'].toString());
-                    final sender = (message['sender_user_id'] ?? 'Contact').toString();
-                    final transcript = message['transcript']?.toString();
-                    return Card(
-                      child: ListTile(
-                        leading: IconButton(
-                          tooltip: _playingId == id ? 'Pause audio' : 'Play audio',
-                          onPressed: () => _playMessage(message),
-                          icon: Icon(_playingId == id ? Icons.pause_circle : Icons.play_circle),
-                        ),
-                        title: Text('From $sender'),
-                        subtitle: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(_formatDate(message['sent_at'])),
-                            if (transcript != null && transcript.trim().isNotEmpty)
-                              Padding(padding: const EdgeInsets.only(top: 6), child: Text('Transcript: $transcript')),
-                            Wrap(spacing: 8, runSpacing: 4, children: [
-                              PopupMenuButton<String>(
-                                tooltip: 'Transcribe audio',
-                                onSelected: (language) => _transcribe(message, language),
-                                itemBuilder: (_) => const [
-                                  PopupMenuItem(value: 'auto', child: Text('Detect language')),
-                                  PopupMenuItem(value: 'en', child: Text('English')),
-                                  PopupMenuItem(value: 'te', child: Text('Telugu')),
-                                ],
-                                child: const Padding(padding: EdgeInsets.symmetric(vertical: 8, horizontal: 4), child: Row(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.translate, size: 18), SizedBox(width: 4), Text('Transcribe')])),
-                              ),
-                              TextButton.icon(onPressed: transcript == null || transcript.trim().isEmpty ? null : () => _editTranscript(message), icon: const Icon(Icons.edit_note), label: const Text('Review')),
-                            ]),
-                            if (_transcribing[id] == true) const LinearProgressIndicator(),
-                          ],
-                        ),
-                      ),
-                    );
-                  }),
-              ],
+                  ..._received.map((message) => _voiceCard(message, sent: false)),
+
             ),
     );
   }
