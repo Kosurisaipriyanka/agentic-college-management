@@ -29,15 +29,24 @@ Start FastAPI before launching Flutter. Run the backend from the repository's `b
 uvicorn app.main:app --reload --host 0.0.0.0
 ```
 
-For local development, start Flutter with the matching URL. From the `frontend` folder:
+From the `frontend` folder, run Flutter on the target device:
 
 ```powershell
-# Windows desktop / same computer
-flutter run -d windows --dart-define=API_BASE_URL=http://127.0.0.1:8000
-
 # Android emulator
 flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8000
 ```
+
+### Windows desktop setup (one-time)
+
+The repository does not currently contain Flutter's generated `windows/` runner folder, so `flutter build windows` will not work until Windows support is generated. On Windows, install Visual Studio with the **Desktop development with C++** workload. Then, from the `frontend` folder, run:
+
+```powershell
+flutter create --platforms=windows .
+flutter doctor -v
+flutter run -d windows --dart-define=API_BASE_URL=http://127.0.0.1:8000
+```
+
+Only run the `flutter create` command after your local Git merge is resolved and your project is backed up. It generates the missing Windows runner files; it does not fix Git conflicts.
 
 For a physical phone, replace the URL with your computer's LAN address. Do not use `0.0.0.0` as the URL in Flutter; it is a server bind address, not a client destination.
 
