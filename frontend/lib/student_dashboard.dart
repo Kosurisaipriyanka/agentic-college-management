@@ -11,6 +11,7 @@ class StudentDashboardScreen extends StatefulWidget {
 }
 
 class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
+  // Attendance status colors are added in the next dashboard update.
   late Future<Map<String, dynamic>> dashboard;
 
   @override
