@@ -260,12 +260,12 @@ class _DashboardPageState extends State<DashboardPage> {
   void notice(String s) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(s))); }
   Future<void> chooseImage() async {
     final picked = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 85);
-    if (picked != null && mounted) setState(() => image = File(picked.path));
+    if (mounted) setState(() => image = File(picked.path));
   }
 
   Future<void> uploadAttendance() async {
     final picked = await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: ['csv', 'xlsx']);
-    if (picked == null || picked.isEmpty || picked.first.path == null) return;
+    if (picked.isEmpty || picked.first.path == null) return;
     try {
       final result = await ApiService.instance.uploadAttendance(File(picked.first.path!));
       final errors = (result['errors'] as List?)?.map((e) => e.toString()).take(5).join('\n') ?? '';
