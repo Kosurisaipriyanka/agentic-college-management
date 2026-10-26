@@ -1,15 +1,19 @@
 from app.agents.attendance_agent import status, draft_parent_message
 
+
 def test_attendance_thresholds():
     assert status(85) == "GOOD"
     assert status(84.99) == "NEEDS ATTENTION"
     assert status(75) == "NEEDS ATTENTION"
     assert status(74.99) == "ALERT"
 
+
 def test_agent_uses_rule_fallback_when_ollama_is_unavailable(monkeypatch):
     import app.agents.attendance_agent as agent
+
     def fail(*args, **kwargs):
         raise agent.requests.ConnectionError("not running")
+
     monkeypatch.setattr(agent.requests, "post", fail)
     summary = {
         "student_id": "2300100001", "student_name": "Sample Student",
@@ -20,3 +24,50 @@ def test_agent_uses_rule_fallback_when_ollama_is_unavailable(monkeypatch):
     assert result["source"] == "rule_based_fallback"
     assert "72.5%" in result["draft"]
     assert "IoT Basics" in result["draft"]
+
+
+def test_healthy_attendance_does_not_call_ollama(monkeypatch):
+    import app.agents.attendance_agent as agent
+
+    def unexpected_call(*args, **kwargs):
+        raise AssertionError("LLM should not be called for healthy attendance")
+
+    monkeypatch.setattr(agent.requests, "post", unexpected_call)
+    summary = {
+        "student_id": "2300100001", "student_name": "Sample Student",
+        "overall_attendance": 92.0,
+        "subjects": [{"subject_name": "IoT Basics", "attendance_percentage": 92.0}]
+    }
+    result = draft_parent_message(summary)
+    assert result["source"] == "rule_based"
+    assert "92.0%" in result["draft"]
+
+
+def test_llm_request_uses_small_model_and_bounded_generation(monkeypatch):
+    import app.agents.attendance_agent as agent
+
+    class FakeResponse:
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return {"response": "Please review your student's attendance."}
+
+    calls = {}
+
+    def fake_post(url, **kwargs):
+        calls.update(kwargs)
+        return FakeResponse()
+
+    monkeypatch.setattr(agent.requests, "post", fake_post)
+    summary = {
+        "student_id": "2300100001", "student_name": "Sample Student",
+        "overall_attendance": 72.5,
+        "subjects": [{"subject_name": "IoT Basics", "attendance_percentage": 72.5}]
+    }
+    result = draft_parent_message(summary)
+    assert result["source"] == "ollama"
+    assert calls["json"]["model"] == "qwen2.5:1.5b"
+    assert calls["json"]["options"]["num_predict"] == 128
+    assert calls["json"]["options"]["temperature"] == 0.1
+    assert calls["timeout"] == 12
