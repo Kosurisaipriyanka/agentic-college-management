@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'services/api_service.dart';
 import 'services/dashboard_service.dart';
+import 'message_screen.dart';
 
 class CounsellorDashboardScreen extends StatefulWidget {
  const CounsellorDashboardScreen({super.key});
@@ -13,7 +14,7 @@ class _CounsellorDashboardScreenState extends State<CounsellorDashboardScreen> {
  void reload()=>setState(()=>future=DashboardService.load('counsellor'));
  
  Future<void> logout() async { await ApiService.logout(); if (!mounted) return; Navigator.of(context).pushNamedAndRemoveUntil('/', (route) => false); }
- @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Counsellor Dashboard'),actions:[IconButton(onPressed:reload,icon:const Icon(Icons.refresh)),IconButton(tooltip:'Log out',onPressed:logout,icon:const Icon(Icons.logout))]),body:FutureBuilder<Map<String,dynamic>>(future:future,builder:(context,snap){
+ @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Counsellor Dashboard'),actions:[IconButton(tooltip:'Messages',onPressed:()=>Navigator.of(context).push(MaterialPageRoute(builder:(_)=>const MessageScreen())),icon:const Icon(Icons.message_outlined)),IconButton(onPressed:reload,icon:const Icon(Icons.refresh)),IconButton(tooltip:'Log out',onPressed:logout,icon:const Icon(Icons.logout))]),body:FutureBuilder<Map<String,dynamic>>(future:future,builder:(context,snap){
  if(snap.connectionState==ConnectionState.waiting)return const Center(child:CircularProgressIndicator());
  if(snap.hasError)return Center(child:Padding(padding:const EdgeInsets.all(20),child:Column(mainAxisSize:MainAxisSize.min,children:[Text('Could not load dashboard: '+snap.error.toString()),FilledButton(onPressed:reload,child:const Text('Retry'))])));
  final d=snap.data??{}; final students=d['students'] as List<dynamic>? ?? [];
