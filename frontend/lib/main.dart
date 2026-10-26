@@ -59,14 +59,53 @@ class _LoginPageState extends State<LoginPage> {
   bool loading = false;
   String error = '';
   Future<void> login() async {
-    setState(() { loading = true; error = ''; });
+    setState(() {
+      loading = true;
+      error = '';
+    });
+
     try {
-      final result = await ApiService.instance.login(id.text.trim(), password.text);
+      final result = await ApiService.instance.login(
+        id.text.trim(),
+        password.text,
+      );
+
       if (!mounted) return;
-      Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => DashboardPage(
-        role: (result['role'] as String).toLowerCase(), userId: id.text.trim())));
-    } catch (e) { if (mounted) setState(() => error = e.toString().replaceFirst('Exception: ', '')); }
-    finally { if (mounted) setState(() => loading = false); }
+
+      final role = (result['role'] as String).toLowerCase();
+      final userId = id.text.trim();
+
+      if (result['must_change_password'] == true) {
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(
+            builder: (_) => ChangePasswordPage(
+              role: role,
+              userId: userId,
+              currentPassword: password.text,
+            ),
+          ),
+        );
+      } else {
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(
+            builder: (_) => DashboardPage(
+              role: role,
+              userId: userId,
+            ),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          error = e.toString().replaceFirst('Exception: ', '');
+        });
+      }
+    } finally {
+      if (mounted) setState(() => loading = false);
+    }
   }
   @override
   void dispose() { id.dispose(); password.dispose(); super.dispose(); }
@@ -253,6 +292,154 @@ class _LoginPageState extends State<LoginPage> {
       ),
     ),
   );
+}
+
+class ChangePasswordPage extends StatefulWidget {
+  final String role;
+  final String userId;
+  final String currentPassword;
+
+  const ChangePasswordPage({
+    super.key,
+    required this.role,
+    required this.userId,
+    required this.currentPassword,
+  });
+
+  @override
+  State<ChangePasswordPage> createState() => _ChangePasswordPageState();
+}
+
+class _ChangePasswordPageState extends State<ChangePasswordPage> {
+  final newPassword = TextEditingController();
+  final confirmPassword = TextEditingController();
+
+  bool loading = false;
+  String error = '';
+
+  Future<void> changePassword() async {
+    final next = newPassword.text;
+    final confirm = confirmPassword.text;
+
+    if (next.length < 12) {
+      setState(() => error = 'Password must be at least 12 characters.');
+      return;
+    }
+    if (next != confirm) {
+      setState(() => error = 'Passwords do not match.');
+      return;
+    }
+    if (next == widget.currentPassword) {
+      setState(() => error = 'Choose a different password.');
+      return;
+    }
+
+    setState(() {
+      loading = true;
+      error = '';
+    });
+
+    try {
+      await ApiService.instance.postJson('/auth/change-password', {
+        'current_password': widget.currentPassword,
+        'new_password': next,
+      });
+
+      if (!mounted) return;
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(
+          builder: (_) => DashboardPage(
+            role: widget.role,
+            userId: widget.userId,
+          ),
+        ),
+      );
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          error = e.toString().replaceFirst('Exception: ', '');
+        });
+      }
+    } finally {
+      if (mounted) setState(() => loading = false);
+    }
+  }
+
+  @override
+  void dispose() {
+    newPassword.dispose();
+    confirmPassword.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Change your password')),
+      body: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 420),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Icon(Icons.lock_reset, size: 64),
+                const SizedBox(height: 16),
+                const Text(
+                  'Set a new password',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  'For your security, change your temporary password before continuing. Use at least 12 characters.',
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 24),
+                TextField(
+                  controller: newPassword,
+                  obscureText: true,
+                  decoration: const InputDecoration(
+                    labelText: 'New password',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: confirmPassword,
+                  obscureText: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Confirm new password',
+                    border: OutlineInputBorder(),
+                  ),
+                  onSubmitted: (_) {
+                    if (!loading) changePassword();
+                  },
+                ),
+                if (error.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  Text(error, style: const TextStyle(color: Colors.red)),
+                ],
+                const SizedBox(height: 20),
+                FilledButton(
+                  onPressed: loading ? null : changePassword,
+                  child: loading
+                      ? const SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Text('Change password and continue'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class DashboardPage extends StatefulWidget {
