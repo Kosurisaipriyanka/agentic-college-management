@@ -11,7 +11,17 @@ class StudentDashboardScreen extends StatefulWidget {
 }
 
 class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
-  // Attendance status colors are added in the next dashboard update.
+  Color attendanceColor(double value) {
+    if (value >= 85) return Colors.green;
+    if (value >= 75) return Colors.orange;
+    return Colors.red;
+  }
+
+  String attendanceLabel(double value) {
+    if (value >= 85) return 'Good attendance';
+    if (value >= 75) return 'Warning: below 85%';
+    return 'Critical: below 75%';
+  }
   late Future<Map<String, dynamic>> dashboard;
 
   @override
@@ -90,7 +100,35 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
                   subtitle: Text(
                     'Registration ID: ${data['student_id'] ?? '-'}',
                   ),
-                  trailing: Text('${overall.toStringAsFixed(1)}%'),
+                  leading: const CircleAvatar(child: Icon(Icons.school)),
+                ),
+              ),
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text('Overall attendance',
+                          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+                      const SizedBox(height: 8),
+                      Row(children: [
+                        Text('${overall.toStringAsFixed(1)}%',
+                            style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold,
+                                color: attendanceColor(overall))),
+                        const SizedBox(width: 12),
+                        Expanded(child: Text(attendanceLabel(overall),
+                            style: TextStyle(color: attendanceColor(overall)))),
+                      ]),
+                      const SizedBox(height: 8),
+                      LinearProgressIndicator(
+                        value: (overall / 100).clamp(0.0, 1.0),
+                        color: attendanceColor(overall),
+                        backgroundColor: attendanceColor(overall).withOpacity(0.15),
+                        minHeight: 8,
+                      ),
+                    ],
+                  ),
                 ),
               ),
               Text(
@@ -107,18 +145,23 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
                 final percentage =
                     (subject['attendance_percentage'] as num?)?.toDouble() ??
                         0;
+                final color = attendanceColor(percentage);
                 return Card(
                   child: ListTile(
-                    title: Text(
-                      (subject['subject_name'] ?? 'Subject').toString(),
+                    leading: CircleAvatar(
+                      backgroundColor: color.withOpacity(0.15),
+                      child: Icon(Icons.event_available, color: color),
                     ),
-                    subtitle: Text(
-                      (subject['status'] ?? 'ALERT').toString(),
-                    ),
-                    trailing: Text('${percentage.toStringAsFixed(1)}%'),
+                    title: Text((subject['subject_name'] ?? 'Subject').toString()),
+                    subtitle: Text(attendanceLabel(percentage)),
+                    trailing: Text('${percentage.toStringAsFixed(1)}%',
+                        style: TextStyle(color: color, fontWeight: FontWeight.bold)),
                   ),
                 );
               }),
+              const SizedBox(height: 12),
+              const Text('Green: 85% or above  •  Orange: 75–84%  •  Red: below 75%',
+                  style: TextStyle(fontSize: 12)),
             ],
           );
         },
