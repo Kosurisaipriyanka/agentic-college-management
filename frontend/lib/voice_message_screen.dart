@@ -34,6 +34,7 @@ class _VoiceMessageScreenState extends State<VoiceMessageScreen> {
   String? _error;
   String? _notice;
   String? _recordingPath;
+  final Map<int, bool> _transcribing = {};
 
   @override
   void initState() {
@@ -200,6 +201,48 @@ class _VoiceMessageScreenState extends State<VoiceMessageScreen> {
     }
   }
 
+  Future<void> _transcribe(Map<String, dynamic> message, String language) async {
+    final id = int.tryParse(message['voice_message_id'].toString());
+    if (id == null || _transcribing[id] == true) return;
+    setState(() { _transcribing[id] = true; _error = null; _notice = null; });
+    try {
+      final token = await _token();
+      final response = await http.post(Uri.parse('$_baseUrl/voice-messages/$id/transcribe?language=$language'), headers: {'Authorization': 'Bearer $token'});
+      final data = _json(response);
+      if (!mounted) return;
+      setState(() { message['transcript'] = data['transcript']; _notice = 'Transcription completed. Please review it for accuracy.'; });
+    } catch (error) {
+      if (mounted) setState(() => _error = error.toString().replaceFirst('Exception: ', ''));
+    } finally { if (mounted) setState(() => _transcribing.remove(id)); }
+  }
+
+  Future<void> _editTranscript(Map<String, dynamic> message) async {
+    final id = int.tryParse(message['voice_message_id'].toString());
+    if (id == null) return;
+    final controller = TextEditingController(text: (message['transcript'] ?? '').toString());
+    final updatedText = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Review transcript'),
+        content: TextField(controller: controller, minLines: 3, maxLines: 8, maxLength: 5000, decoration: const InputDecoration(hintText: 'Correct any transcription mistakes', border: OutlineInputBorder())),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, controller.text.trim()), child: const Text('Save transcript')),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (updatedText == null || updatedText.trim().isEmpty) return;
+    try {
+      final token = await _token();
+      final response = await http.put(Uri.parse('$_baseUrl/voice-messages/$id/transcript'), headers: {'Authorization': 'Bearer $token', 'Content-Type': 'application/json'}, body: jsonEncode({'transcript': updatedText.trim()}));
+      final data = _json(response);
+      if (!mounted) return;
+      setState(() { message['transcript'] = data['transcript']; _notice = 'Transcript saved.'; _error = null; });
+    } catch (error) {
+      if (mounted) setState(() => _error = error.toString().replaceFirst('Exception: ', ''));
+    }
+  }
   String _formatDate(dynamic value) {
     final date = DateTime.tryParse(value?.toString() ?? '')?.toLocal();
     if (date == null) return '';
@@ -298,7 +341,21 @@ class _VoiceMessageScreenState extends State<VoiceMessageScreen> {
                           children: [
                             Text(_formatDate(message['sent_at'])),
                             if (transcript != null && transcript.trim().isNotEmpty)
-                              Text('Transcript: $transcript'),
+                              Padding(padding: const EdgeInsets.only(top: 6), child: Text('Transcript: $transcript')),
+                            Wrap(spacing: 8, runSpacing: 4, children: [
+                              PopupMenuButton<String>(
+                                tooltip: 'Transcribe audio',
+                                onSelected: (language) => _transcribe(message, language),
+                                itemBuilder: (_) => const [
+                                  PopupMenuItem(value: 'auto', child: Text('Detect language')),
+                                  PopupMenuItem(value: 'en', child: Text('English')),
+                                  PopupMenuItem(value: 'te', child: Text('Telugu')),
+                                ],
+                                child: const Padding(padding: EdgeInsets.symmetric(vertical: 8, horizontal: 4), child: Row(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.transcribe, size: 18), SizedBox(width: 4), Text('Transcribe')])),
+                              ),
+                              TextButton.icon(onPressed: transcript == null || transcript.trim().isEmpty ? null : () => _editTranscript(message), icon: const Icon(Icons.edit_note), label: const Text('Review')),
+                            ]),
+                            if (_transcribing[id] == true) const LinearProgressIndicator(),
                           ],
                         ),
                       ),
