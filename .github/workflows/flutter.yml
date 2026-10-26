@@ -27,5 +27,7 @@ jobs:
           cache: true
       - name: Install dependencies
         run: flutter pub get
+      - name: Run Flutter widget tests
+        run: flutter test
       - name: Analyze Dart code
         run: flutter analyze
