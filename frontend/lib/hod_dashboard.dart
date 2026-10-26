@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'services/api_service.dart';
 
 import 'services/dashboard_service.dart';
+import 'hod_year_students_screen.dart';
 
 class HodDashboardScreen extends StatefulWidget {
   const HodDashboardScreen({super.key});
@@ -107,9 +108,14 @@ class _HodDashboardScreenState extends State<HodDashboardScreen> {
                     years[yearKey] as Map<String, dynamic>? ?? {};
                 return Card(
                   child: ListTile(
+                    leading: const Icon(Icons.school_outlined),
                     title: Text('Year ${index + 1}'),
-                    trailing: Text(
-                      '${row['total_students'] ?? 0} students',
+                    trailing: const Icon(Icons.chevron_right),
+                    subtitle: Text('${row['total_students'] ?? 0} students'),
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => HodYearStudentsScreen(year: index + 1),
+                      ),
                     ),
                   ),
                 );
