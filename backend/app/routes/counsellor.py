@@ -1,9 +1,11 @@
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy import func
 
 from app.database import SessionLocal
 from app.models.student import Student
 from app.models.user import User
+from app.models.counsellor import Counsellor
 from app.models.attendance import Attendance
 from app.models.subject import Subject
 from app.utils.auth_utils import require_role
@@ -35,14 +37,34 @@ def counsellor_dashboard(
         ).first()
 
         if not counsellor_user:
-            return {"detail": "Counsellor not found"}
-
-        # Fetch students from the IoT department
-        students = db.query(Student).filter(
-            Student.department.in_(
-                ["IoT", "Internet of Things"]
+            raise HTTPException(
+                status_code=404,
+                detail="Counsellor account not found"
             )
-        ).all()
+
+        counsellor_profile = db.query(Counsellor).filter(
+            Counsellor.user_id == counsellor_user.id
+        ).first()
+        if not counsellor_profile:
+            raise HTTPException(
+                status_code=404,
+                detail="Counsellor profile not found"
+            )
+
+        department = (counsellor_profile.department or "").strip()
+        normalized_department = department.lower()
+        if normalized_department in ("iot", "internet of things"):
+            department_filter = func.lower(Student.department).in_(
+                ["iot", "internet of things"]
+            )
+        else:
+            department_filter = (
+                func.lower(Student.department) == normalized_department
+            )
+
+        # Restrict the dashboard to students assigned to this counsellor's
+        # department instead of exposing every IoT student to every counsellor.
+        students = db.query(Student).filter(department_filter).all()
 
         student_list = []
 
@@ -103,7 +125,7 @@ def counsellor_dashboard(
 
         return {
             "counsellor": counsellor_user.name,
-            "department": "Internet of Things",
+            "department": department,
             "total_students": len(student_list),
             "students": student_list
         }
