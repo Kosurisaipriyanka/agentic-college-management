@@ -649,10 +649,18 @@ class _DashboardPageState extends State<DashboardPage> {
 
   Widget hodOverview() {
     if (widget.role != 'hod') return const SizedBox.shrink();
-    final students = data?['students'];
-    final total = students is List ? students.length : ((data?['total_students'] as num?)?.toInt() ?? 0);
+    final rawStudents = data?['students'];
+    final students = rawStudents is List
+        ? rawStudents.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList()
+        : <Map<String, dynamic>>[];
+    final total = (data?['total_students'] as num?)?.toInt() ?? students.length;
     final risks = data?['risk_students'];
     final alertCount = risks is List ? risks.length : 0;
+    final years = <int, List<Map<String, dynamic>>>{for (var year = 1; year <= 4; year++) year: []};
+    for (final student in students) {
+      final year = int.tryParse((student['year'] ?? '').toString());
+      if (year != null && years.containsKey(year)) years[year]!.add(student);
+    }
     Widget metric(String label, String value, IconData icon, Color color) => Expanded(
       child: Container(
         padding: const EdgeInsets.all(12),
@@ -673,9 +681,27 @@ class _DashboardPageState extends State<DashboardPage> {
         const SizedBox(width: 10),
         metric('Below 75%', alertCount.toString(), Icons.warning_amber_rounded, const Color(0xFFC62828)),
       ]),
-      const SizedBox(height: 4),
-      const Text('Risk counts are based on the attendance data returned by the backend.',
-        style: TextStyle(fontSize: 11, color: Color(0xFF64748B))),
+      const SizedBox(height: 14),
+      const Text('Students by year', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Color(0xFF172B4D))),
+      const SizedBox(height: 8),
+      Wrap(spacing: 8, runSpacing: 8, children: [
+        for (var year = 1; year <= 4; year++)
+          Container(
+            width: 145,
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFFE2E8F0))),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Year $year', style: const TextStyle(fontWeight: FontWeight.w700, color: Color(0xFF2457C5))),
+              const SizedBox(height: 6),
+              Text('${years[year]!.length} students', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+              Text('${years[year]!.where((s) => s['overall_attendance'] is num).length} with attendance data',
+                style: const TextStyle(fontSize: 11, color: Color(0xFF64748B))),
+            ]),
+          ),
+      ]),
+      const SizedBox(height: 8),
+      const Text('Attendance status is calculated from imported class counts. Students without imported attendance remain marked as not available; they are not treated as 0% attendance.',
+        style: TextStyle(fontSize: 11, color: Color(0xFF64748B), height: 1.35)),
     ]);
   }
 
