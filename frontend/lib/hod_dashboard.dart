@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'services/api_service.dart';
 
 import 'services/dashboard_service.dart';
 
@@ -28,6 +29,9 @@ class _HodDashboardScreenState extends State<HodDashboardScreen> {
     setState(_loadData);
   }
 
+
+ Future<void> logout() async { await ApiService.logout(); if (!mounted) return; Navigator.of(context).pushNamedAndRemoveUntil('/', (route) => false); }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -38,6 +42,11 @@ class _HodDashboardScreenState extends State<HodDashboardScreen> {
             onPressed: reload,
             icon: const Icon(Icons.refresh),
             tooltip: 'Refresh dashboard',
+          ),
+          IconButton(
+            tooltip: 'Log out',
+            onPressed: logout,
+            icon: const Icon(Icons.logout),
           ),
         ],
       ),
