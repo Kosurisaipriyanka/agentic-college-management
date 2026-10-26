@@ -228,7 +228,8 @@ class _MessageScreenState extends State<MessageScreen> {
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
               child: DropdownButtonFormField<String>(
-                value: _contacts.any((c) => c['user_id'] == selectedId)
+                key: ValueKey(selectedId),
+                initialValue: _contacts.any((c) => c['user_id'] == selectedId)
                     ? selectedId
                     : null,
                 isExpanded: true,

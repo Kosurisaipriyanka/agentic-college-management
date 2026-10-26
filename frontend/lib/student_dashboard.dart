@@ -124,7 +124,7 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
                       LinearProgressIndicator(
                         value: (overall / 100).clamp(0.0, 1.0),
                         color: attendanceColor(overall),
-                        backgroundColor: attendanceColor(overall).withOpacity(0.15),
+                        backgroundColor: attendanceColor(overall).withValues(alpha: 0.15),
                         minHeight: 8,
                       ),
                     ],
@@ -149,7 +149,7 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
                 return Card(
                   child: ListTile(
                     leading: CircleAvatar(
-                      backgroundColor: color.withOpacity(0.15),
+                      backgroundColor: color.withValues(alpha: 0.15),
                       child: Icon(Icons.event_available, color: color),
                     ),
                     title: Text((subject['subject_name'] ?? 'Subject').toString()),

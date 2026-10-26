@@ -256,7 +256,7 @@ class _VoiceMessageScreenState extends State<VoiceMessageScreen> {
     try {
       final token = await _token();
       final response = await http.post(Uri.parse('$_baseUrl/voice-messages/$id/send-transcript'), headers: {'Authorization': 'Bearer $token'});
-      final data = _json(response);
+      _json(response);
       if (!mounted) return;
       setState(() { _notice = 'Reviewed transcript sent as a text message.'; _error = null; });
     } catch (error) {
@@ -331,7 +331,8 @@ class _VoiceMessageScreenState extends State<VoiceMessageScreen> {
                 Text('Send a voice message', style: Theme.of(context).textTheme.titleLarge),
                 const SizedBox(height: 8),
                 DropdownButtonFormField<String>(
-                  value: _contacts.any((c) => c['user_id'].toString() == _selectedUserId)
+                  key: ValueKey(_selectedUserId),
+                  initialValue: _contacts.any((c) => c['user_id'].toString() == _selectedUserId)
                       ? _selectedUserId
                       : null,
                   isExpanded: true,
