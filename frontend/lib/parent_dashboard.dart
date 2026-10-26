@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'services/api_service.dart';
 import 'services/dashboard_service.dart';
 
 class ParentDashboardScreen extends StatefulWidget {
@@ -9,7 +10,9 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen> {
  late Future<Map<String,dynamic>> future;
  @override void initState(){super.initState();future=DashboardService.load('parent');}
  void reload()=>setState(()=>future=DashboardService.load('parent'));
- @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Parent Dashboard'),actions:[IconButton(onPressed:reload,icon:const Icon(Icons.refresh))]),body:FutureBuilder<Map<String,dynamic>>(future:future,builder:(context,snap){
+ 
+ Future<void> logout() async { await ApiService.logout(); if (!mounted) return; Navigator.of(context).pushNamedAndRemoveUntil('/', (route) => false); }
+ @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Parent Dashboard'),actions:[IconButton(onPressed:reload,icon:const Icon(Icons.refresh)),IconButton(tooltip:'Log out',onPressed:logout,icon:const Icon(Icons.logout))]),body:FutureBuilder<Map<String,dynamic>>(future:future,builder:(context,snap){
  if(snap.connectionState==ConnectionState.waiting)return const Center(child:CircularProgressIndicator());
  if(snap.hasError)return Center(child:Column(mainAxisSize:MainAxisSize.min,children:[Text('Could not load dashboard: '+snap.error.toString()),ElevatedButton(onPressed:reload,child:const Text('Retry'))]));
  final d=snap.data??{}; final subjects=d['subjects'] as List<dynamic>? ?? []; final pct=(d['overall_attendance'] as num?)?.toDouble();
