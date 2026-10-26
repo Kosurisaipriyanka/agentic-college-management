@@ -351,7 +351,7 @@ class _VoiceMessageScreenState extends State<VoiceMessageScreen> {
                                   PopupMenuItem(value: 'en', child: Text('English')),
                                   PopupMenuItem(value: 'te', child: Text('Telugu')),
                                 ],
-                                child: const Padding(padding: EdgeInsets.symmetric(vertical: 8, horizontal: 4), child: Row(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.transcribe, size: 18), SizedBox(width: 4), Text('Transcribe')])),
+                                child: const Padding(padding: EdgeInsets.symmetric(vertical: 8, horizontal: 4), child: Row(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.translate, size: 18), SizedBox(width: 4), Text('Transcribe')])),
                               ),
                               TextButton.icon(onPressed: transcript == null || transcript.trim().isEmpty ? null : () => _editTranscript(message), icon: const Icon(Icons.edit_note), label: const Text('Review')),
                             ]),
