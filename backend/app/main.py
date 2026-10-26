@@ -1,6 +1,7 @@
+from sqlalchemy import inspect, text
 from fastapi import FastAPI
-from app.database import Base, engine
 
+from app.database import Base, engine
 from app.models.user import User
 from app.models.student import Student
 from app.models.parent import Parent
@@ -23,10 +24,24 @@ import app.models
 # Create missing tables at startup. Existing tables are not dropped or migrated.
 Base.metadata.create_all(bind=engine)
 
-app = FastAPI(
-    title="Agentic College Management System",
-    version="1.0.0"
-)
+
+def ensure_password_change_column():
+    """Add the first-login flag to existing SQLite databases safely."""
+    inspector = inspect(engine)
+    if "users" in inspector.get_table_names():
+        columns = {column["name"] for column in inspector.get_columns("users")}
+        if "must_change_password" not in columns:
+            with engine.begin() as connection:
+                connection.execute(
+                    text(
+                        "ALTER TABLE users ADD COLUMN must_change_password BOOLEAN NOT NULL DEFAULT 0"
+                    )
+                )
+
+
+ensure_password_change_column()
+
+app = FastAPI(title="Agentic College Management System", version="1.1.0")
 app.include_router(attendance_router)
 # Test-data endpoints are deliberately not mounted in the application.
 app.include_router(auth_router)
