@@ -8,6 +8,7 @@ import uuid
 
 from app.database import SessionLocal
 from app.models.student import Student
+from app.models.user import User
 from app.models.subject import Subject
 from app.models.attendance import Attendance
 from app.models.attendance_sync import AttendanceSync
@@ -20,6 +21,7 @@ router = APIRouter(
 )
 
 UPLOAD_DIR = "uploads"
+MAX_UPLOAD_BYTES = 10 * 1024 * 1024  # 10 MiB
 os.makedirs(UPLOAD_DIR, exist_ok=True)
 
 REQUIRED_COLUMNS = [
@@ -41,6 +43,31 @@ ATTENDED_COLUMNS = [
     "p_attended",
     "s_attended"
 ]
+
+
+def validate_class_count_columns(available_columns):
+    """Require matching class-count columns so weighted attendance stays valid."""
+    available = set(available_columns)
+    pairs = list(zip(CONDUCTED_COLUMNS, ATTENDED_COLUMNS))
+    present_pairs = [
+        (conducted, attended)
+        for conducted, attended in pairs
+        if conducted in available or attended in available
+    ]
+    if not present_pairs:
+        raise ValueError(
+            "Class-count columns are required to calculate overall attendance accurately"
+        )
+    missing = []
+    for conducted, attended in present_pairs:
+        if conducted not in available:
+            missing.append(conducted)
+        if attended not in available:
+            missing.append(attended)
+    if missing:
+        raise ValueError(
+            "Matching class-count columns are missing: " + ", ".join(missing)
+        )
 
 
 def get_number(value, field_name):
@@ -117,12 +144,17 @@ async def upload_attendance(
 
     try:
         # Save the uploaded file.
-        content = await file.read()
+        content = await file.read(MAX_UPLOAD_BYTES + 1)
 
         if not content:
             raise HTTPException(
                 status_code=400,
                 detail="The uploaded file is empty"
+            )
+        if len(content) > MAX_UPLOAD_BYTES:
+            raise HTTPException(
+                status_code=413,
+                detail="File is too large; maximum upload size is 10 MiB"
             )
 
         with open(file_path, "wb") as buffer:
@@ -160,9 +192,17 @@ async def upload_attendance(
                 }
             )
 
+        try:
+            validate_class_count_columns(df.columns)
+        except ValueError as column_error:
+            raise HTTPException(status_code=400, detail=str(column_error))
+
         # Create an import history record.
         sync = AttendanceSync(
             filename=original_filename,
+            uploaded_by=db.query(User.id).filter(
+                User.user_id == current_user["user_id"]
+            ).scalar(),
             total_records=len(df),
             created_records=0,
             updated_records=0,

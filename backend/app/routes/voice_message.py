@@ -12,10 +12,12 @@ from app.models.user import User
 from app.models.parent import Parent
 from app.models.student import Student
 from app.models.counsellor import Counsellor
+from app.models.student_counsellor_assignment import StudentCounsellorAssignment
 from app.models.voice_message import VoiceMessage
 from app.utils.auth_utils import get_current_user
 from fastapi.responses import FileResponse
 import mimetypes
+from app.services.transcription import transcribe_audio
 from pydantic import BaseModel, Field
 from app.models.message import Message
 
@@ -75,10 +77,14 @@ def can_communicate(db: Session, user1: User, user2: User):
     if not student:
         return False
 
-    return (
-        normalize_department(student.department)
-        == normalize_department(counsellor_profile.department)
-    )
+    if normalize_department(student.department) != normalize_department(counsellor_profile.department):
+        return False
+
+    assignment = db.query(StudentCounsellorAssignment).filter(
+        StudentCounsellorAssignment.student_id == student.id,
+        StudentCounsellorAssignment.counsellor_id == counsellor_profile.id
+    ).first()
+    return assignment is not None
 
 
 @router.post("/upload")
@@ -248,38 +254,6 @@ def get_received_voice_messages(
             "messages": result
         }
 
-    finally:
-        db.close()
-
-
-
-@router.get("/sent")
-def get_sent_voice_messages(current_user=Depends(get_current_user)):
-    db = SessionLocal()
-    try:
-        if current_user["role"] not in ("parent", "counsellor"):
-            raise HTTPException(status_code=403, detail="Only parents and counsellors can view voice messages")
-        user = get_user(db, current_user["user_id"])
-        if not user or user.role != current_user["role"]:
-            raise HTTPException(status_code=401, detail="User account not found or role mismatch")
-        messages = db.query(VoiceMessage).filter(
-            VoiceMessage.sender_id == user.id
-        ).order_by(VoiceMessage.sent_at.desc()).all()
-        result = []
-        for msg in messages:
-            receiver = db.query(User).filter(User.id == msg.receiver_id).first()
-            if not receiver or not can_communicate(db, user, receiver):
-                continue
-            result.append({
-                "voice_message_id": msg.id,
-                "receiver_user_id": receiver.user_id,
-                "sender_user_id": user.user_id,
-                "audio_url": f"/voice-messages/{msg.id}/audio",
-                "transcript": msg.transcript,
-                "sent_at": msg.sent_at,
-                "status": msg.status
-            })
-        return {"user_id": user.user_id, "total_messages": len(result), "messages": result}
     finally:
         db.close()
 
@@ -456,10 +430,6 @@ def transcribe_voice_message(
                 detail="Audio file not found on server"
             )
 
-        # Import Whisper only when transcription is requested so API startup and
-        # ordinary tests do not need to load the heavyweight ML dependency.
-        from app.services.transcription import transcribe_audio
-
         transcript = transcribe_audio(
             str(file_path),
             language=language
@@ -477,6 +447,10 @@ def transcribe_voice_message(
 
     except HTTPException:
         raise
+
+    except RuntimeError as exc:
+        db.rollback()
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
 
     except Exception:
         db.rollback()

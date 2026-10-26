@@ -6,6 +6,8 @@ from app.models.student import Student
 from app.models.user import User
 from app.models.attendance import Attendance
 from app.models.subject import Subject
+from app.models.credit_progress import CreditProgress
+from app.routes.credit_progress import credit_payload
 from app.utils.auth_utils import require_role
 
 router = APIRouter(
@@ -15,29 +17,28 @@ router = APIRouter(
 
 
 def get_status(percentage: float):
+
     if percentage >= 85:
         return "GOOD"
     elif percentage >= 75:
         return "NEEDS ATTENTION"
-    return "ALERT"
+    else:
+        return "ALERT"
 
 
 @router.get("/dashboard")
 def parent_dashboard(
     current_user=Depends(require_role("parent"))
 ):
+
     db = SessionLocal()
 
     try:
+
+        # Find parent account
         user = db.query(User).filter(
             User.user_id == current_user["user_id"]
         ).first()
-
-        if not user:
-            raise HTTPException(
-                status_code=404,
-                detail="Parent account not found"
-            )
 
         parent = db.query(Parent).filter(
             Parent.user_id == user.id
@@ -49,6 +50,7 @@ def parent_dashboard(
                 detail="Parent record not found"
             )
 
+        # Find linked student
         student = db.query(Student).filter(
             Student.id == parent.student_id
         ).first()
@@ -59,10 +61,12 @@ def parent_dashboard(
                 detail="Student linked to parent not found"
             )
 
+        # Student user information
         student_user = db.query(User).filter(
             User.id == student.user_id
         ).first()
 
+        # Attendance
         attendance_records = db.query(
             Attendance,
             Subject
@@ -74,35 +78,43 @@ def parent_dashboard(
         ).all()
 
         subjects = []
-        total_conducted = 0
-        total_attended = 0
 
         for attendance, subject in attendance_records:
-            conducted = attendance.classes_conducted or 0
-            attended = attendance.classes_attended or 0
-            total_conducted += conducted
-            total_attended += attended
 
             subjects.append({
                 "subject_code": subject.code,
                 "subject_name": subject.name,
                 "attendance_percentage": attendance.percentage,
+                "classes_attended": attendance.classes_attended,
+                "classes_conducted": attendance.classes_conducted,
                 "status": get_status(attendance.percentage)
             })
 
-        # Use total classes attended / total classes conducted, not a simple
-        # average of subject percentages. This matches the student and HOD
-        # dashboards when subjects have different numbers of classes.
+        total_conducted = sum(
+            (attendance.classes_conducted or 0)
+            for attendance, subject in attendance_records
+        )
+        total_attended = sum(
+            (attendance.classes_attended or 0)
+            for attendance, subject in attendance_records
+        )
         overall_attendance = (
-            total_attended / total_conducted * 100
+            (total_attended / total_conducted) * 100
             if total_conducted > 0 else 0
         )
 
+        credits = db.query(CreditProgress).filter(CreditProgress.student_id == student.id).first()
+
         return {
             "student_id": student.student_id,
-            "student_name": student_user.name if student_user else "Unknown",
-            "overall_attendance": round(overall_attendance, 2),
-            "overall_status": get_status(overall_attendance),
+            "student_name": student_user.name,
+            "credits": credit_payload(credits),
+            "overall_attendance": round(
+                overall_attendance, 2
+            ),
+            "overall_status": get_status(
+                overall_attendance
+            ),
             "subjects": subjects
         }
 

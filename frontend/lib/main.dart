@@ -1,354 +1,801 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
-import 'services/api_service.dart';
-import 'student_dashboard.dart';
-import 'parent_dashboard.dart';
-import 'counsellor_dashboard.dart';
-import 'hod_dashboard.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:file_picker/file_picker.dart';
+import 'package:speech_to_text/speech_to_text.dart' as stt;
+import 'package:record/record.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:audioplayers/audioplayers.dart';
+import 'api_service.dart';
+import 'hod_tools.dart';
+import 'agent_review.dart';
 
 void main() => runApp(const CollegeApp());
 
 class CollegeApp extends StatelessWidget {
   const CollegeApp({super.key});
-
   @override
   Widget build(BuildContext context) => MaterialApp(
-        title: 'College Management',
-        debugShowCheckedModeBanner: false,
-        theme: ThemeData(
-          useMaterial3: true,
-          colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF1D3557)),
-          scaffoldBackgroundColor: const Color(0xFFF6F8FC),
-          inputDecorationTheme: const InputDecorationTheme(
-            border: OutlineInputBorder(),
-          ),
-        ),
-        home: const LoginScreen(),
-      );
+    title: 'Agentic College Management',
+    debugShowCheckedModeBanner: false,
+    theme: ThemeData(
+    useMaterial3: true,
+    colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF2457C5)),
+    scaffoldBackgroundColor: const Color(0xFFF4F7FC),
+    appBarTheme: const AppBarTheme(
+      backgroundColor: Color(0xFF173B78),
+      foregroundColor: Colors.white,
+      centerTitle: false,
+      elevation: 0,
+    ),
+    cardTheme: CardThemeData(
+      color: Colors.white,
+      elevation: 1,
+      margin: const EdgeInsets.only(bottom: 12),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+    ),
+    inputDecorationTheme: InputDecorationTheme(
+      filled: true,
+      fillColor: Colors.white,
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: Color(0xFFDCE4F0)),
+      ),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+    ),
+  ),
+    home: const LoginPage());
 }
 
-class LoginScreen extends StatefulWidget {
-  const LoginScreen({super.key});
+class LoginPage extends StatefulWidget {
+  const LoginPage({super.key});
   @override
-  State<LoginScreen> createState() => _LoginScreenState();
+  State<LoginPage> createState() => _LoginPageState();
 }
-
-class _LoginScreenState extends State<LoginScreen> {
-  final _formKey = GlobalKey<FormState>();
-  final _userId = TextEditingController();
-  final _password = TextEditingController();
-  bool _loading = false;
-  bool _hidePassword = true;
-  String? _error;
-
-  @override
-  void dispose() {
-    _userId.dispose();
-    _password.dispose();
-    super.dispose();
-  }
-
-  Future<void> _signIn() async {
-    FocusScope.of(context).unfocus();
-    if (!_formKey.currentState!.validate()) return;
-    setState(() { _loading = true; _error = null; });
+class _LoginPageState extends State<LoginPage> {
+  final id = TextEditingController();
+  final password = TextEditingController();
+  bool loading = false;
+  String error = '';
+  Future<void> login() async {
+    setState(() { loading = true; error = ''; });
     try {
-      final result = await ApiService.login(
-        userId: _userId.text,
-        password: _password.text,
-      );
+      final result = await ApiService.instance.login(id.text.trim(), password.text);
       if (!mounted) return;
-      final role = (result['role'] ?? '').toString().toLowerCase();
-      final mustChange = result['must_change_password'] == true;
-      Navigator.of(context).pushReplacement(MaterialPageRoute(
-        builder: (_) => mustChange
-            ? ChangePasswordScreen(role: role)
-            : (role == 'student' ? const StudentDashboardScreen() : role == 'parent' ? const ParentDashboardScreen() : role == 'counsellor' ? const CounsellorDashboardScreen() : role == 'hod' ? const HodDashboardScreen() : RoleDashboardScreen(role: role)),
-      ));
-    } on ApiException catch (e) {
-      if (mounted) setState(() => _error = e.message);
-    } catch (_) {
-      if (mounted) setState(() => _error =
-          'Could not connect. Check the API URL and make sure FastAPI is running.');
-    } finally {
-      if (mounted) setState(() => _loading = false);
-    }
+      Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => DashboardPage(
+        role: (result['role'] as String).toLowerCase(), userId: id.text.trim())));
+    } catch (e) { if (mounted) setState(() => error = e.toString().replaceFirst('Exception: ', '')); }
+    finally { if (mounted) setState(() => loading = false); }
   }
-
+  @override
+  void dispose() { id.dispose(); password.dispose(); super.dispose(); }
   @override
   Widget build(BuildContext context) => Scaffold(
-        body: SafeArea(
-          child: Center(
+    body: Container(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFFEAF0FF), Color(0xFFF7F8FC), Color(0xFFF1ECFF)],
+        ),
+      ),
+      child: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 430),
             child: SingleChildScrollView(
-              padding: const EdgeInsets.all(24),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 440),
-                child: Card(
-                  elevation: 0,
-                  child: Padding(
-                    padding: const EdgeInsets.all(28),
-                    child: Form(
-                      key: _formKey,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          const CircleAvatar(
-                            radius: 32,
-                            child: Icon(Icons.school_rounded, size: 34),
-                          ),
-                          const SizedBox(height: 20),
-                          Text('College Management',
-                              textAlign: TextAlign.center,
-                              style: Theme.of(context).textTheme.headlineSmall
-                                  ?.copyWith(fontWeight: FontWeight.bold)),
-                          const SizedBox(height: 8),
-                          const Text('Sign in to open your dashboard',
-                              textAlign: TextAlign.center),
-                          const SizedBox(height: 28),
-                          TextFormField(
-                            controller: _userId,
-                            textInputAction: TextInputAction.next,
-                            decoration: const InputDecoration(
-                              labelText: 'User ID',
-                              prefixIcon: Icon(Icons.person_outline),
-                            ),
-                            validator: (v) => v == null || v.trim().isEmpty
-                                ? 'Enter your user ID' : null,
-                          ),
-                          const SizedBox(height: 16),
-                          TextFormField(
-                            controller: _password,
-                            obscureText: _hidePassword,
-                            onFieldSubmitted: (_) => _signIn(),
-                            decoration: InputDecoration(
-                              labelText: 'Password',
-                              prefixIcon: const Icon(Icons.lock_outline),
-                              suffixIcon: IconButton(
-                                onPressed: () => setState(
-                                    () => _hidePassword = !_hidePassword),
-                                icon: Icon(_hidePassword
-                                    ? Icons.visibility_outlined
-                                    : Icons.visibility_off_outlined),
-                              ),
-                            ),
-                            validator: (v) => v == null || v.isEmpty
-                                ? 'Enter your password' : null,
-                          ),
-                          if (_error != null) ...[
-                            const SizedBox(height: 16),
-                            Text(_error!, style: const TextStyle(color: Colors.red)),
-                          ],
-                          const SizedBox(height: 24),
-                          FilledButton(
-                            onPressed: _loading ? null : _signIn,
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 14),
-                              child: _loading
-                                  ? const SizedBox(
-                                      height: 20, width: 20,
-                                      child: CircularProgressIndicator(strokeWidth: 2))
-                                  : const Text('Sign in'),
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                          Text('Use the login details provided by your college.',
-                              textAlign: TextAlign.center,
-                              style: Theme.of(context).textTheme.bodySmall),
-                        ],
+              padding: const EdgeInsets.all(22),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.fromLTRB(22, 28, 22, 26),
+                    decoration: BoxDecoration(
+                      gradient: const LinearGradient(
+                        colors: [Color(0xFF173B78), Color(0xFF4B5ED7)],
                       ),
+                      borderRadius: BorderRadius.circular(26),
+                      boxShadow: const [BoxShadow(
+                        color: Color(0x22173B78), blurRadius: 22, offset: Offset(0, 10),
+                      )],
                     ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      );
-}
-
-class ChangePasswordScreen extends StatefulWidget {
-  const ChangePasswordScreen({super.key, required this.role});
-  final String role;
-  @override
-  State<ChangePasswordScreen> createState() => _ChangePasswordScreenState();
-}
-
-class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
-  final _formKey = GlobalKey<FormState>();
-  final _current = TextEditingController();
-  final _newPassword = TextEditingController();
-  final _confirm = TextEditingController();
-  bool _loading = false;
-  String? _error;
-
-  @override
-  void dispose() {
-    _current.dispose();
-    _newPassword.dispose();
-    _confirm.dispose();
-    super.dispose();
-  }
-
-  Future<void> _change() async {
-    if (!_formKey.currentState!.validate()) return;
-    setState(() { _loading = true; _error = null; });
-    try {
-      await ApiService.changePassword(
-        currentPassword: _current.text,
-        newPassword: _newPassword.text,
-      );
-      if (!mounted) return;
-      Navigator.of(context).pushReplacement(MaterialPageRoute(
-        builder: (_) => widget.role == 'student' ? const StudentDashboardScreen() : widget.role == 'parent' ? const ParentDashboardScreen() : widget.role == 'counsellor' ? const CounsellorDashboardScreen() : widget.role == 'hod' ? const HodDashboardScreen() : RoleDashboardScreen(role: widget.role),
-      ));
-    } on ApiException catch (e) {
-      if (mounted) setState(() => _error = e.message);
-    } catch (_) {
-      if (mounted) setState(() => _error = 'Could not change password. Try again.');
-    } finally {
-      if (mounted) setState(() => _loading = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Secure your account')),
-        body: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 440),
-              child: Card(
-                elevation: 0,
-                child: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Form(
-                    key: _formKey,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                    child: const Column(
                       children: [
-                        const Icon(Icons.shield_outlined, size: 48),
-                        const SizedBox(height: 16),
-                        Text('Change your temporary password',
-                            textAlign: TextAlign.center,
-                            style: Theme.of(context).textTheme.titleLarge),
-                        const SizedBox(height: 8),
-                        const Text('Use a new password with at least 12 characters.',
-                            textAlign: TextAlign.center),
-                        const SizedBox(height: 24),
-                        TextFormField(
-                          controller: _current,
-                          obscureText: true,
-                          decoration: const InputDecoration(labelText: 'Current password'),
-                          validator: (v) => v == null || v.isEmpty
-                              ? 'Enter current password' : null,
+                        CircleAvatar(
+                          radius: 34,
+                          backgroundColor: Color(0x33FFFFFF),
+                          child: Icon(Icons.school_rounded, size: 38, color: Colors.white),
                         ),
-                        const SizedBox(height: 16),
-                        TextFormField(
-                          controller: _newPassword,
-                          obscureText: true,
-                          decoration: const InputDecoration(labelText: 'New password'),
-                          validator: (v) => v == null || v.length < 12
-                              ? 'Use at least 12 characters' : null,
+                        SizedBox(height: 16),
+                        Text(
+                          'College Connect',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: Colors.white, fontSize: 25, fontWeight: FontWeight.w800),
                         ),
-                        const SizedBox(height: 16),
-                        TextFormField(
-                          controller: _confirm,
-                          obscureText: true,
-                          decoration: const InputDecoration(labelText: 'Confirm new password'),
-                          validator: (v) => v != _newPassword.text
-                              ? 'Passwords do not match' : null,
-                        ),
-                        if (_error != null) ...[
-                          const SizedBox(height: 16),
-                          Text(_error!, style: const TextStyle(color: Colors.red)),
-                        ],
-                        const SizedBox(height: 24),
-                        FilledButton(
-                          onPressed: _loading ? null : _change,
-                          child: Text(_loading ? 'Updating...' : 'Change password'),
+                        SizedBox(height: 7),
+                        Text(
+                          'Attendance • Support • Student progress',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: Color(0xFFDCE8FF), fontSize: 12),
                         ),
                       ],
                     ),
                   ),
-                ),
+                  const SizedBox(height: 22),
+                  Card(
+                    margin: EdgeInsets.zero,
+                    child: Padding(
+                      padding: const EdgeInsets.all(20),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          const Text('Welcome back',
+                            style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: Color(0xFF172B4D))),
+                          const SizedBox(height: 6),
+                          const Text('Sign in using the account provided by your college.',
+                            style: TextStyle(color: Color(0xFF64748B), height: 1.4)),
+                          const SizedBox(height: 22),
+                          TextField(
+                            controller: id,
+                            textInputAction: TextInputAction.next,
+                            decoration: const InputDecoration(
+                              labelText: 'College user ID',
+                              prefixIcon: Icon(Icons.badge_outlined),
+                            ),
+                          ),
+                          const SizedBox(height: 13),
+                          TextField(
+                            controller: password,
+                            obscureText: true,
+                            decoration: const InputDecoration(
+                              labelText: 'Password',
+                              prefixIcon: Icon(Icons.lock_outline_rounded),
+                            ),
+                            onSubmitted: (_) => login(),
+                          ),
+                          if (error.isNotEmpty)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 12),
+                              child: Text(error, style: const TextStyle(color: Color(0xFFB42318))),
+                            ),
+                          const SizedBox(height: 20),
+                          SizedBox(
+                            height: 50,
+                            child: FilledButton.icon(
+                              onPressed: loading ? null : login,
+                              icon: loading
+                                ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                                : const Icon(Icons.login_rounded),
+                              label: Text(loading ? 'Signing in…' : 'Sign in securely'),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  const Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(Icons.shield_outlined, size: 16, color: Color(0xFF64748B)),
+                      SizedBox(width: 6),
+                      Flexible(
+                        child: Text(
+                          'Student • Parent • Counsellor • HOD',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(fontSize: 12, color: Color(0xFF64748B), fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'Need access? Contact your college administrator to activate your account.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 12, color: Color(0xFF64748B), height: 1.4),
+                  ),
+                ],
               ),
             ),
           ),
         ),
-      );
+      ),
+    ),
+  );
 }
 
-class RoleDashboardScreen extends StatelessWidget {
-  const RoleDashboardScreen({super.key, required this.role});
+class DashboardPage extends StatefulWidget {
   final String role;
+  final String userId;
+  const DashboardPage({super.key, required this.role, required this.userId});
+  @override
+  State<DashboardPage> createState() => _DashboardPageState();
+}
+class _DashboardPageState extends State<DashboardPage> {
+  Map<String, dynamic>? data;
+  bool loading = true;
+  String error = '';
+  final studentId = TextEditingController();
+  final parentId = TextEditingController();
+  final caption = TextEditingController();
+  final messageReceiver = TextEditingController();
+  final messageText = TextEditingController();
+  File? image;
+  String importReport = '';
+  String rosterReport = '';
+  List<Map<String, dynamic>> receivedMessages = [];
+  bool messagesLoading = false;
+  final speech = stt.SpeechToText();
+  bool listening = false;
+  final recorder = AudioRecorder();
+  final player = AudioPlayer();
+  String? recordedVoicePath;
+  bool recordingVoice = false;
+  bool voiceLoading = false;
+  List<Map<String, dynamic>> receivedVoiceMessages = [];
+  List<Map<String, dynamic>> imageMessages = [];
 
-  String get title {
-    switch (role) {
-      case 'student': return 'Student Dashboard';
-      case 'parent': return 'Parent Dashboard';
-      case 'counsellor': return 'Counsellor Dashboard';
-      case 'hod': return 'HOD Dashboard';
-      default: return 'College Dashboard';
-    }
+  String get endpoint {
+    if (widget.role == 'student') return '/student/dashboard';
+    if (widget.role == 'parent') return '/parent/dashboard';
+    if (widget.role == 'counsellor') return '/counsellor/dashboard';
+    if (widget.role == 'hod') return '/hod/dashboard';
+    return '/auth/me';
+  }
+  @override
+  void initState() { super.initState(); load(); }
+  @override
+  void dispose() { studentId.dispose(); parentId.dispose(); caption.dispose(); messageReceiver.dispose(); messageText.dispose(); recorder.dispose(); player.dispose(); super.dispose(); }
+  Future<void> load() async {
+    setState(() { loading = true; error = ''; });
+    try { final d = await ApiService.instance.getJson(endpoint); if (mounted) setState(() => data = d); }
+    catch (e) { if (mounted) setState(() => error = e.toString().replaceFirst('Exception: ', '')); }
+    finally { if (mounted) setState(() => loading = false); }
+  }
+  Future<void> logout() async {
+    await ApiService.instance.logout();
+    if (mounted) Navigator.pushAndRemoveUntil(context, MaterialPageRoute(builder: (_) => const LoginPage()), (_) => false);
+  }
+  void notice(String s) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(s))); }
+  Future<void> chooseImage() async {
+    final picked = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 85);
+    if (picked != null && mounted) setState(() => image = File(picked.path));
   }
 
-  String get description {
-    switch (role) {
-      case 'student': return 'Your attendance, academic progress, and alerts will appear here.';
-      case 'parent': return 'View your linked student’s attendance and contact the counsellor.';
-      case 'counsellor': return 'Review student concerns, counselling records, and messages.';
-      case 'hod': return 'Review department summaries, attendance risk, and academic risk.';
-      default: return 'Role-specific features will appear here.';
+  Future<void> uploadAttendance() async {
+    final picked = await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: ['csv', 'xlsx']);
+    if (picked.isEmpty || picked.first.path == null) return;
+    try {
+      final result = await ApiService.instance.uploadAttendance(File(picked.first.path!));
+      final errors = (result['errors'] as List?)?.map((e) => e.toString()).take(5).join('\n') ?? '';
+      setState(() => importReport = 'File: ' + (result['filename'] ?? '').toString() +
+        '\nRows: ' + (result['total_rows'] ?? 0).toString() +
+        ' · Created: ' + (result['created'] ?? 0).toString() +
+        ' · Updated: ' + (result['updated'] ?? 0).toString() +
+        ' · Skipped: ' + (result['skipped'] ?? 0).toString() +
+        (errors.isEmpty ? '' : '\nFirst row errors:\n' + errors));
+      notice('Attendance import finished.');
+      await load();
+    } catch (e) { notice(e.toString().replaceFirst('Exception: ', '')); }
+  }
+
+  Future<void> sendImage() async {
+    if (image == null || parentId.text.trim().isEmpty || studentId.text.trim().isEmpty) {
+      notice('Enter the student ID and parent user ID, then choose an image.'); return;
     }
+    try {
+      await ApiService.instance.sendImage(parentId.text.trim(), studentId.text.trim(), image!, caption.text.trim());
+      setState(() => image = null); notice('Image sent successfully.');
+    } catch (e) { notice(e.toString().replaceFirst('Exception: ', '')); }
+  }
+  Future<void> speechInput(TextEditingController target) async {
+    final available = await speech.initialize();
+    if (!available) { notice('Speech recognition is not available on this device.'); return; }
+    setState(() => listening = true);
+    await speech.listen(localeId: 'te_IN', onResult: (r) => setState(() => target.text = r.recognizedWords));
+  }
+  Widget creditCard() {
+    final value = data?['credits'];
+    if (value is! Map) return const SizedBox.shrink();
+    if (value['status'] != 'VERIFIED') return const Card(child: ListTile(leading: Icon(Icons.info_outline), title: Text('Degree credits pending verification'), subtitle: Text('The college must verify your program and completed credits.')));
+    final p = ((value['progress_percentage'] as num).toDouble() / 100).clamp(0.0, 1.0);
+    return Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text('Degree credit progress · ' + value['program_type'].toString(), style: Theme.of(context).textTheme.titleMedium),
+      const SizedBox(height: 8), LinearProgressIndicator(value: p),
+      const SizedBox(height: 8), Text(value['completed_credits'].toString() + ' / ' + value['required_credits'].toString() + ' credits · ' + value['remaining_credits'].toString() + ' remaining')
+    ])));
+  }
+  Widget attendanceCards() {
+    final raw = data?['subjects'];
+    if (raw is! List) return const SizedBox.shrink();
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text('Subject-wise attendance', style: Theme.of(context).textTheme.titleLarge),
+      ...raw.whereType<Map>().map((item) {
+        final s = Map<String, dynamic>.from(item);
+        final p = (s['attendance_percentage'] as num?)?.toDouble() ?? 0;
+        final color = p >= 85 ? Colors.green : p >= 75 ? Colors.orange : Colors.red;
+        return Card(child: ListTile(
+          leading: Icon(Icons.menu_book, color: color),
+          title: Text((s['subject_name'] ?? s['subject_code'] ?? 'Subject').toString()),
+          subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(p.toStringAsFixed(1) + '% · ' + (s['status'] ?? '').toString()),
+            Text((s['classes_attended'] ?? '—').toString() + ' attended / ' + (s['classes_conducted'] ?? '—').toString() + ' conducted'),
+            const SizedBox(height: 5), LinearProgressIndicator(value: (p / 100).clamp(0.0, 1.0), color: color)
+          ])));
+      })
+    ]);
+  }
+
+
+  Future<void> uploadRoster(String endpoint) async {
+    final picked = await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: ['csv', 'xlsx']);
+    if (picked.isEmpty || picked.first.path == null) return;
+    try {
+      final result = await ApiService.instance.uploadRoster(endpoint, File(picked.first.path!));
+      final errors = (result['errors'] as List?)?.map((e) => e.toString()).take(5).join('\n') ?? '';
+      setState(() => rosterReport = 'File: ' + (result['filename'] ?? '').toString() +
+        '\nRows: ' + (result['total_rows'] ?? 0).toString() +
+        ' · Created: ' + (result['created'] ?? 0).toString() +
+        ' · Updated: ' + (result['updated'] ?? 0).toString() +
+        ' · Skipped: ' + (result['skipped'] ?? 0).toString() +
+        (errors.isEmpty ? '' : '\nFirst row errors:\n' + errors));
+      await load();
+    } catch (e) { notice(e.toString().replaceFirst('Exception: ', '')); }
+  }
+  Widget rosterImporter() {
+    if (widget.role != 'hod') return const SizedBox.shrink();
+    return Card(child: ExpansionTile(title: const Text('Import student and subject rosters'), children: [
+      Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        const Text('Student file columns: student_uni_id, name, year. New accounts are locked until passwords are set by the HOD.'),
+        OutlinedButton.icon(onPressed: () => uploadRoster('/hod/import-students'), icon: const Icon(Icons.people), label: const Text('Import student roster')),
+        const SizedBox(height: 8),
+        const Text('Subject file columns: coursecode, course_name, year. Use verified course names from the ERP.'),
+        OutlinedButton.icon(onPressed: () => uploadRoster('/hod/import-subjects'), icon: const Icon(Icons.menu_book), label: const Text('Import subject roster')),
+      ]))
+    ]));
+  }
+
+  Widget attendanceImporter() {
+    if (widget.role != 'hod') return const SizedBox.shrink();
+    return Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text('Import ERP attendance', style: Theme.of(context).textTheme.titleLarge),
+      const SizedBox(height: 8),
+      const Text('Choose one course CSV or XLSX file downloaded from the ERP. Review the report after import.'),
+      FilledButton.icon(onPressed: uploadAttendance, icon: const Icon(Icons.upload_file), label: const Text('Upload attendance file')),
+      if (importReport.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Text(importReport)),
+      if (rosterReport.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Text(rosterReport))
+    ])));
+  }
+
+  Widget imageComposer() {
+    if (widget.role != 'hod' && widget.role != 'counsellor') return const SizedBox.shrink();
+    return Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text('Send image to parent', style: Theme.of(context).textTheme.titleLarge),
+      const SizedBox(height: 8),
+      TextField(controller: studentId, decoration: const InputDecoration(labelText: 'Student registration number', border: OutlineInputBorder())),
+      const SizedBox(height: 8),
+      TextField(controller: parentId, decoration: const InputDecoration(labelText: 'Parent user ID (PAR_registration number)', border: OutlineInputBorder())),
+      const SizedBox(height: 8),
+      TextField(controller: caption, maxLines: 2, decoration: InputDecoration(labelText: 'Caption', border: const OutlineInputBorder(), suffixIcon: IconButton(
+        tooltip: 'Speak Telugu caption', onPressed: listening ? () async { await speech.stop(); setState(() => listening = false); } : () => speechInput(caption),
+        icon: Icon(listening ? Icons.mic : Icons.mic_none)))),
+      const SizedBox(height: 8),
+      Row(children: [OutlinedButton.icon(onPressed: chooseImage, icon: const Icon(Icons.image), label: const Text('Choose image')), const SizedBox(width: 8), Expanded(child: Text(image?.path.split(Platform.pathSeparator).last ?? 'No image selected', overflow: TextOverflow.ellipsis))]),
+      if (image != null) Padding(padding: const EdgeInsets.all(8), child: Image.file(image!, height: 130)),
+      FilledButton.icon(onPressed: sendImage, icon: const Icon(Icons.send), label: const Text('Send image'))
+    ])));
+  }
+
+  Future<void> sendTextMessage() async {
+    if (messageReceiver.text.trim().isEmpty || messageText.text.trim().isEmpty) {
+      notice('Enter the recipient user ID and a message.'); return;
+    }
+    try {
+      await ApiService.instance.postJson('/messages/send', {
+        'receiver_user_id': messageReceiver.text.trim(),
+        'message': messageText.text.trim()
+      });
+      messageText.clear();
+      notice('Message sent.');
+    } catch (e) { notice(e.toString().replaceFirst('Exception: ', '')); }
+  }
+
+  Future<void> loadMessages() async {
+    setState(() => messagesLoading = true);
+    try {
+      final result = await ApiService.instance.getJson('/messages/received');
+      final raw = result['messages'];
+      if (mounted) setState(() => receivedMessages = raw is List
+        ? raw.whereType<Map>().map((m) => Map<String, dynamic>.from(m)).toList()
+        : []);
+    } catch (e) { notice(e.toString().replaceFirst('Exception: ', '')); }
+    finally { if (mounted) setState(() => messagesLoading = false); }
+  }
+  Widget messageInbox() {
+    if (widget.role != 'parent' && widget.role != 'counsellor') return const SizedBox.shrink();
+    return Card(child: ExpansionTile(title: const Text('Received messages'), subtitle: Text(receivedMessages.length.toString() + ' loaded'), children: [
+      Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: OutlinedButton.icon(
+        onPressed: messagesLoading ? null : loadMessages,
+        icon: const Icon(Icons.refresh), label: Text(messagesLoading ? 'Loading…' : 'Refresh inbox'))),
+      if (receivedMessages.isEmpty) const Padding(padding: EdgeInsets.all(12), child: Text('Tap refresh to load messages.')),
+      ...receivedMessages.map((message) => ListTile(
+        leading: const Icon(Icons.message),
+        title: Text((message['sender_user_id'] ?? 'Sender').toString()),
+        subtitle: Text((message['message'] ?? '').toString()),
+        trailing: Text((message['sent_at'] ?? '').toString().split('T').first),
+      ))
+    ]));
+  }
+
+
+  Future<void> startVoiceRecording() async {
+    try {
+      if (!await recorder.hasPermission()) { notice('Microphone permission is required.'); return; }
+      final directory = await getTemporaryDirectory();
+      recordedVoicePath = directory.path + '/voice_' + DateTime.now().millisecondsSinceEpoch.toString() + '.m4a';
+      await recorder.start(const RecordConfig(encoder: AudioEncoder.aacLc), path: recordedVoicePath!);
+      setState(() => recordingVoice = true);
+    } catch (e) { notice('Could not start recording: ' + e.toString()); }
+  }
+  Future<void> stopVoiceRecording() async {
+    try {
+      final path = await recorder.stop();
+      setState(() { recordingVoice = false; recordedVoicePath = path ?? recordedVoicePath; });
+      notice(recordedVoicePath == null ? 'Recording was not saved.' : 'Voice recording ready to send.');
+    } catch (e) { notice('Could not stop recording: ' + e.toString()); }
+  }
+  Future<void> sendVoiceRecording() async {
+    if (messageReceiver.text.trim().isEmpty || recordedVoicePath == null) {
+      notice('Enter recipient user ID and record a voice message first.'); return;
+    }
+    try {
+      await ApiService.instance.uploadVoice(messageReceiver.text.trim(), File(recordedVoicePath!));
+      setState(() => recordedVoicePath = null);
+      notice('Voice message sent.');
+    } catch (e) { notice(e.toString().replaceFirst('Exception: ', '')); }
+  }
+  Future<void> loadVoiceMessages() async {
+    setState(() => voiceLoading = true);
+    try {
+      final result = await ApiService.instance.getJson('/voice-messages/received');
+      final raw = result['messages'];
+      if (mounted) setState(() => receivedVoiceMessages = raw is List
+        ? raw.whereType<Map>().map((m) => Map<String, dynamic>.from(m)).toList()
+        : []);
+    } catch (e) { notice(e.toString().replaceFirst('Exception: ', '')); }
+    finally { if (mounted) setState(() => voiceLoading = false); }
+  }
+  Future<void> playVoice(Map<String, dynamic> voice) async {
+    try {
+      final url = (voice['audio_url'] ?? '').toString();
+      if (url.isEmpty) { notice('Audio URL is missing.'); return; }
+      final bytes = await ApiService.instance.getBytes(url);
+      await player.play(BytesSource(bytes));
+    } catch (e) { notice(e.toString().replaceFirst('Exception: ', '')); }
+  }
+  Future<void> transcribeVoice(Map<String, dynamic> voice) async {
+    final id = voice['voice_message_id'];
+    if (id == null) return;
+    try {
+      await ApiService.instance.postJson('/voice-messages/' + id.toString() + '/transcribe?language=te', {});
+      await loadVoiceMessages();
+      notice('Telugu transcription completed. Please review the transcript.');
+    } catch (e) { notice(e.toString().replaceFirst('Exception: ', '')); }
+  }
+
+  Future<void> loadImageMessages() async {
+    try {
+      final result = await ApiService.instance.getJson('/messages/images/received');
+      final raw = result['messages'];
+      if (mounted) setState(() => imageMessages = raw is List
+        ? raw.whereType<Map>().map((m) => Map<String, dynamic>.from(m)).toList()
+        : []);
+    } catch (e) { notice(e.toString().replaceFirst('Exception: ', '')); }
+  }
+  Future<void> viewImage(Map<String, dynamic> message) async {
+    final url = (message['image_url'] ?? '').toString();
+    if (url.isEmpty) return;
+    showDialog<void>(context: context, builder: (dialogContext) => AlertDialog(
+      title: Text((message['caption'] ?? 'Shared image').toString()),
+      content: SizedBox(width: 420, child: FutureBuilder(
+        future: ApiService.instance.getBytes(url),
+        builder: (context, snapshot) {
+          if (snapshot.connectionState != ConnectionState.done) return const SizedBox(height: 180, child: Center(child: CircularProgressIndicator()));
+          if (snapshot.hasError || !snapshot.hasData) return const Text('Could not load this image.');
+          return Image.memory(snapshot.data!, fit: BoxFit.contain);
+        })),
+      actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Close'))]
+    ));
+  }
+  Widget imageInboxWidget() {
+    if (widget.role != 'parent' && widget.role != 'counsellor' && widget.role != 'hod') return const SizedBox.shrink();
+    return Card(child: ExpansionTile(title: const Text('Image messages'), subtitle: Text(imageMessages.length.toString() + ' loaded'), children: [
+      Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: OutlinedButton.icon(
+        onPressed: loadImageMessages, icon: const Icon(Icons.refresh), label: const Text('Refresh images'))),
+      if (imageMessages.isEmpty) const Padding(padding: EdgeInsets.all(12), child: Text('Tap refresh to load images.')),
+      ...imageMessages.map((message) => ListTile(
+        leading: const Icon(Icons.image),
+        title: Text((message['student_id'] ?? 'Student').toString()),
+        subtitle: Text((message['caption'] ?? 'Image').toString()),
+        trailing: IconButton(tooltip: 'View image', onPressed: () => viewImage(message), icon: const Icon(Icons.visibility))
+      ))
+    ]));
+  }
+
+  Widget voiceMessagesWidget() {
+    if (widget.role != 'parent' && widget.role != 'counsellor') return const SizedBox.shrink();
+    return Card(child: ExpansionTile(title: const Text('Voice messages'), subtitle: const Text('Record, send, play, or transcribe Telugu voice notes'), children: [
+      Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          Expanded(child: OutlinedButton.icon(onPressed: recordingVoice ? stopVoiceRecording : startVoiceRecording,
+            icon: Icon(recordingVoice ? Icons.stop : Icons.mic), label: Text(recordingVoice ? 'Stop recording' : 'Start recording'))),
+          const SizedBox(width: 8),
+          Expanded(child: FilledButton.icon(onPressed: recordedVoicePath == null ? null : sendVoiceRecording,
+            icon: const Icon(Icons.send), label: const Text('Send voice')))
+        ]),
+        if (recordedVoicePath != null) Text('Recording ready: ' + recordedVoicePath!.split(Platform.pathSeparator).last),
+        OutlinedButton.icon(onPressed: voiceLoading ? null : loadVoiceMessages,
+          icon: const Icon(Icons.refresh), label: Text(voiceLoading ? 'Loading…' : 'Refresh received voice')),
+        ...receivedVoiceMessages.map((voice) => ListTile(
+          leading: const Icon(Icons.audio_file),
+          title: Text((voice['sender_user_id'] ?? 'Sender').toString()),
+          subtitle: Text((voice['transcript'] ?? 'No transcript yet').toString()),
+          trailing: Wrap(spacing: 2, children: [
+            IconButton(tooltip: 'Play voice', onPressed: () => playVoice(voice), icon: const Icon(Icons.play_arrow)),
+            IconButton(tooltip: 'Transcribe Telugu', onPressed: () => transcribeVoice(voice), icon: const Icon(Icons.translate))
+          ])
+        ))
+      ]))
+    ]));
+  }
+
+  Widget messagingComposer() {
+    if (widget.role != 'parent' && widget.role != 'counsellor') return const SizedBox.shrink();
+    return Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text('Messages', style: Theme.of(context).textTheme.titleLarge),
+      const SizedBox(height: 8),
+      TextField(controller: messageReceiver, decoration: const InputDecoration(labelText: 'Recipient user ID', border: OutlineInputBorder())),
+      const SizedBox(height: 8),
+      TextField(controller: messageText, maxLines: 4, decoration: InputDecoration(labelText: 'Type your message', border: const OutlineInputBorder(),
+        suffixIcon: IconButton(tooltip: 'Speak Telugu message', onPressed: listening ? () async { await speech.stop(); setState(() => listening = false); } : () => speechInput(messageText), icon: Icon(listening ? Icons.mic : Icons.mic_none)))),
+      const SizedBox(height: 8),
+      FilledButton.icon(onPressed: sendTextMessage, icon: const Icon(Icons.send), label: const Text('Send message')),
+      const SizedBox(height: 4),
+      const Text('Speech input uses Telugu (India). Your device must support speech recognition.')
+    ])));
+  }
+
+  Widget staffList() {
+    final raw = data?['students'];
+    if (raw is! List) return const SizedBox.shrink();
+    final students = raw.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(widget.role == 'hod' ? 'IoT students' : 'Assigned students',
+            style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+          const SizedBox(height: 6),
+          if (students.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 16),
+              child: Text('No student records available yet. Import the verified roster to get started.'),
+            ),
+          ...students.map((s) {
+            final name = (s['name'] ?? 'Student').toString();
+            final id = (s['student_id'] ?? s['student_uni_id'] ?? '').toString();
+            final year = (s['year'] ?? '-').toString();
+            final attendance = s['overall_attendance'];
+            final pct = attendance is num ? attendance.toDouble() : null;
+            final status = pct == null ? 'NOT AVAILABLE'
+                : pct >= 85 ? 'GOOD' : pct >= 75 ? 'NEEDS ATTENTION' : 'ALERT';
+            final color = pct == null ? const Color(0xFF64748B)
+                : pct >= 85 ? const Color(0xFF16804A)
+                : pct >= 75 ? const Color(0xFFB86A08) : const Color(0xFFC62828);
+            return Container(
+              margin: const EdgeInsets.only(top: 8),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF8FAFE),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: const Color(0xFFE6ECF5)),
+              ),
+              child: ListTile(
+                leading: CircleAvatar(
+                  backgroundColor: const Color(0xFFE5EDFF),
+                  foregroundColor: const Color(0xFF2457C5),
+                  child: Text(name.isNotEmpty ? name[0].toUpperCase() : 'S'),
+                ),
+                title: Text(name, style: const TextStyle(fontWeight: FontWeight.w600)),
+                subtitle: Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text([
+                    if (id.isNotEmpty) id,
+                    'Year ' + year,
+                    if (pct != null) pct.toStringAsFixed(1) + '% attendance'
+                  ].join('  ·  ')),
+                ),
+                trailing: Container(
+                  constraints: const BoxConstraints(maxWidth: 125),
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: color.withValues(alpha: 0.10),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(status, textAlign: TextAlign.center,
+                    style: TextStyle(color: color, fontSize: 10, fontWeight: FontWeight.w800)),
+                ),
+              ),
+            );
+          }),
+        ]),
+      ),
+    );
+  }
+  Widget sectionHeading(String title, String subtitle, IconData icon) => Padding(
+    padding: const EdgeInsets.fromLTRB(4, 14, 4, 8),
+    child: Row(children: [
+      Container(width: 40, height: 40,
+        decoration: BoxDecoration(color: const Color(0xFFE5EDFF), borderRadius: BorderRadius.circular(12)),
+        child: Icon(icon, color: const Color(0xFF2457C5))),
+      const SizedBox(width: 12),
+      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Color(0xFF172B4D))),
+        const SizedBox(height: 2),
+        Text(subtitle, style: const TextStyle(fontSize: 12, color: Color(0xFF64748B))),
+      ])),
+    ]),
+  );
+
+  Widget hodOverview() {
+    if (widget.role != 'hod') return const SizedBox.shrink();
+    final students = data?['students'];
+    final total = students is List ? students.length : ((data?['total_students'] as num?)?.toInt() ?? 0);
+    final risks = data?['risk_students'];
+    final alertCount = risks is List ? risks.length : 0;
+    Widget metric(String label, String value, IconData icon, Color color) => Expanded(
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(color: color.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(16)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Icon(icon, color: color, size: 22),
+          const SizedBox(height: 10),
+          Text(value, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 3),
+          Text(label, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600), maxLines: 2),
+        ]),
+      ),
+    );
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      sectionHeading('Department overview', 'A quick view of student records', Icons.dashboard_outlined),
+      Row(children: [
+        metric('Total students', total.toString(), Icons.groups_2_outlined, const Color(0xFF2457C5)),
+        const SizedBox(width: 10),
+        metric('Below 75%', alertCount.toString(), Icons.warning_amber_rounded, const Color(0xFFC62828)),
+      ]),
+      const SizedBox(height: 4),
+      const Text('Risk counts are based on the attendance data returned by the backend.',
+        style: TextStyle(fontSize: 11, color: Color(0xFF64748B))),
+    ]);
   }
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(
-          title: Text(title),
-          actions: [
-            IconButton(
-              tooltip: 'Log out',
-              icon: const Icon(Icons.logout),
-              onPressed: () async {
-                await ApiService.logout();
-                if (!context.mounted) return;
-                Navigator.of(context).pushAndRemoveUntil(
-                  MaterialPageRoute(builder: (_) => const LoginScreen()),
-                  (_) => false,
-                );
-              },
+    appBar: AppBar(title: Text(widget.role == 'hod' ? 'HOD Dashboard' : widget.role[0].toUpperCase() + widget.role.substring(1) + ' Dashboard'), actions: [
+      IconButton(tooltip: 'Refresh dashboard', onPressed: load, icon: const Icon(Icons.refresh)),
+      IconButton(tooltip: 'Sign out', onPressed: logout, icon: const Icon(Icons.logout))
+    ]),
+    body: loading ? const Center(child: CircularProgressIndicator()) : error.isNotEmpty
+      ? Center(child: Padding(padding: const EdgeInsets.all(24), child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Text(error, textAlign: TextAlign.center), const SizedBox(height: 12), FilledButton(onPressed: load, child: const Text('Try again'))
+      ])))
+      : RefreshIndicator(onRefresh: load, child: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 28), children: [
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 22),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [Color(0xFF173B78), Color(0xFF3159C9), Color(0xFF6656CE)],
             ),
-          ],
-        ),
-        body: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 560),
-              child: Card(
-                elevation: 0,
-                child: Padding(
-                  padding: const EdgeInsets.all(28),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(Icons.dashboard_customize_outlined, size: 56),
-                      const SizedBox(height: 20),
-                      Text('Welcome', style: Theme.of(context).textTheme.headlineSmall),
-                      const SizedBox(height: 12),
-                      Text(description, textAlign: TextAlign.center),
-                      const SizedBox(height: 20),
-                      const Text(
-                        'Starter screen: the next step is connecting dashboard data to verified backend endpoints.',
-                        textAlign: TextAlign.center,
-                      ),
-                    ],
+            borderRadius: BorderRadius.circular(24),
+            boxShadow: const [BoxShadow(
+              color: Color(0x1F173B78), blurRadius: 18, offset: Offset(0, 8),
+            )],
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(children: [
+                Container(
+                  width: 48,
+                  height: 48,
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.16),
+                    borderRadius: BorderRadius.circular(15),
+                    border: Border.all(color: Colors.white.withValues(alpha: 0.18)),
+                  ),
+                  child: Icon(
+                    widget.role == 'student' ? Icons.school_rounded
+                      : widget.role == 'parent' ? Icons.family_restroom_rounded
+                      : widget.role == 'counsellor' ? Icons.support_agent_rounded
+                      : Icons.admin_panel_settings_rounded,
+                    color: Colors.white, size: 27,
                   ),
                 ),
+                const SizedBox(width: 12),
+                Expanded(child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      widget.role == 'hod' ? 'Department portal'
+                        : widget.role == 'counsellor' ? 'Counsellor portal'
+                        : widget.role == 'parent' ? 'Parent portal' : 'Student portal',
+                      style: const TextStyle(color: Color(0xFFDCE8FF), fontSize: 12, fontWeight: FontWeight.w600),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      (data?['name'] ?? data?['student_name'] ?? data?['hod'] ?? data?['counsellor'] ?? widget.userId).toString(),
+                      maxLines: 2, overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800),
+                    ),
+                  ],
+                )),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.16), borderRadius: BorderRadius.circular(20)),
+                  child: Text(widget.role.toUpperCase(),
+                    style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800)),
+                ),
+              ]),
+              const SizedBox(height: 18),
+              Text(
+                widget.role == 'student' ? 'Your attendance and progress, all in one place.'
+                  : widget.role == 'parent' ? 'Stay connected with your student and college support team.'
+                  : widget.role == 'counsellor' ? 'Support assigned students and stay connected with parents.'
+                  : 'Review attendance trends and manage verified college records.',
+                style: const TextStyle(color: Colors.white, fontSize: 13, height: 1.4),
               ),
-            ),
+              const SizedBox(height: 14),
+              Row(children: [
+                const Icon(Icons.verified_user_outlined, size: 15, color: Color(0xFFDCE8FF)),
+                const SizedBox(width: 6),
+                Expanded(child: Text('Signed in · Account ' + widget.userId,
+                  style: const TextStyle(color: Color(0xFFDCE8FF), fontSize: 11))),
+                if (data?['student_id'] != null)
+                  Flexible(child: Text('ID: ' + data!['student_id'].toString(),
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: Color(0xFFDCE8FF), fontSize: 11))),
+              ]),
+            ],
           ),
         ),
-      );
+        const SizedBox(height: 6),
+        hodOverview(),
+        if (data?['overall_attendance'] is num) Card(child: ListTile(
+          leading: const Icon(Icons.fact_check, color: Color(0xFF2457C5)),
+          title: const Text('Overall attendance', style: TextStyle(fontWeight: FontWeight.w700)),
+          subtitle: Text((data!['overall_attendance'] as num).toStringAsFixed(2) + '% · ' + (data?['overall_status'] ?? '').toString()))),
+        if (widget.role != 'hod') creditCard(),
+        if (widget.role != 'hod' && ((data?['subjects'] as List?)?.isNotEmpty ?? false))
+          sectionHeading('Attendance', 'Subject-wise attendance summary', Icons.fact_check_outlined),
+        attendanceCards(),
+        if (widget.role == 'hod' || widget.role == 'counsellor') sectionHeading('Students', 'Browse available student records', Icons.groups_outlined),
+        if (widget.role == 'hod' || widget.role == 'counsellor') staffList(),
+        if (widget.role == 'hod' || widget.role == 'counsellor') const AgentReviewWidget(),
+        if (widget.role == 'hod') sectionHeading('Data management', 'Import verified college records', Icons.upload_file_outlined),
+        rosterImporter(),
+        attendanceImporter(),
+        if (widget.role == 'hod') const HodTools(),
+        if (widget.role == 'hod' || widget.role == 'counsellor') sectionHeading('Parent communication', 'Share images and updates securely', Icons.forum_outlined),
+        imageComposer(),
+        messagingComposer(),
+        messageInbox(),
+        voiceMessagesWidget(),
+        imageInboxWidget(),
+        const SizedBox(height: 12),
+        const Text('GOOD ≥85%  ·  NEEDS ATTENTION 75–84.99%  ·  ALERT <75%',
+          textAlign: TextAlign.center, style: TextStyle(fontSize: 11, color: Color(0xFF64748B), fontWeight: FontWeight.w600))
+      ])));
 }

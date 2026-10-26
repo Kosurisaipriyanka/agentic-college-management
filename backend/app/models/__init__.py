@@ -8,6 +8,9 @@ from app.models.subject import Subject
 from app.models.attendance import Attendance
 from app.models.counselling import CounsellingRecord
 from app.models.message import Message
-from app.models.marks import Marks
 from app.models.voice_message import VoiceMessage
 from app.models.attendance_sync import AttendanceSync
+from app.models.student_counsellor_assignment import StudentCounsellorAssignment
+from app.models.credit_progress import CreditProgress
+from app.models.image_message import ImageMessage
+from app.models.agent_message_draft import AgentMessageDraft

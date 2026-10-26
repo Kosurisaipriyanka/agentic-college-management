@@ -1,0 +1,5 @@
+# Optional dependency set for on-device Whisper voice transcription.
+# Install after the main backend requirements when voice transcription is needed:
+#   pip install -r requirements.txt
+#   pip install -r requirements-voice.txt
+openai-whisper

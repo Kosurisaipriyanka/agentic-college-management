@@ -1,0 +1,23 @@
+import os
+
+os.environ.setdefault("JWT_SECRET_KEY", "test-secret-not-for-production")
+os.environ.setdefault("DATABASE_URL", "sqlite:///./route-test.db")
+
+
+def test_application_imports_and_exposes_core_routes():
+    from app.main import app
+
+    paths = set(app.openapi()["paths"])
+    assert "/auth/login" in paths
+    assert "/student/dashboard" in paths
+    assert "/parent/dashboard" in paths
+    assert "/counsellor/dashboard" in paths
+    assert "/hod/dashboard" in paths
+    assert "/credits/{registration_number}" in paths
+    assert "/agent/drafts/pending" in paths
+    assert "/agent/drafts/{draft_id}/approve" in paths
+    assert "/hod/import-students" in paths
+    assert "/hod/import-subjects" in paths
+    assert "/test-data/create-user" not in paths
+    assert "/students/import" not in paths
+    assert not any(path.startswith("/marks") for path in paths)
