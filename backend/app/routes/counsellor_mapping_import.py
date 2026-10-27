@@ -83,15 +83,23 @@ async def import_counsellor_mapping(
                 unresolved.append({"student_id": student_id, "counsellor": counsellor_name, "reason": "Student not found in database"})
                 continue
 
+            # HTE rows without a verified employee ID intentionally remain HOD-only.
             if not employee_id:
-                unresolved.append({"student_id": student_id, "counsellor": counsellor_name, "reason": "Master sheet has no employee ID for this counsellor"})
+                unresolved.append({"student_id": student_id, "counsellor": counsellor_name, "reason": "No employee ID supplied; student remains under HOD oversight only"})
                 continue
             if not employee_id.isdigit() or len(employee_id) != 4:
                 unresolved.append({"student_id": student_id, "counsellor": counsellor_name, "reason": "Employee ID is not a verified 4-digit ID"})
                 continue
 
             user = db.query(User).filter(User.user_id == employee_id).first()
-            if user and user.role != "counsellor":
+            # A user may hold HOD and counsellor access only when the existing HOD
+            # account's name matches the verified mapping. Never change its role/password.
+            is_matching_hod_counsellor = bool(
+                user
+                and user.role == "hod"
+                and (user.name or "").strip().casefold() == counsellor_name.strip().casefold()
+            )
+            if user and user.role != "counsellor" and not is_matching_hod_counsellor:
                 unresolved.append({"student_id": student_id, "counsellor": counsellor_name, "reason": f"Employee ID {employee_id} already belongs to role {user.role}; no account was changed"})
                 continue
 
@@ -146,7 +154,7 @@ async def import_counsellor_mapping(
             "unresolved": unresolved,
             "errors": errors,
             "new_account_credentials": created_accounts,
-            "security_note": "Save temporary passwords securely and require each counsellor to change theirs at first login. Existing non-counsellor accounts are never overwritten.",
+            "security_note": "Existing HOD accounts retain their role and password. HTE rows without a verified employee ID remain under HOD oversight only. Newly created counsellors must change their temporary password at first login.",
         }
     except HTTPException:
         db.rollback()
