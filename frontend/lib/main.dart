@@ -72,8 +72,36 @@ class _LoginPageState extends State<LoginPage> {
 
       if (!mounted) return;
 
-      final role = (result['role'] as String).toLowerCase();
+      final availableRoles = (result['roles'] is List)
+          ? (result['roles'] as List).map((value) => value.toString().toLowerCase()).toSet().toList()
+          : [(result['role'] as String).toLowerCase()];
       final userId = id.text.trim();
+      var role = (result['role'] as String).toLowerCase();
+
+      if (availableRoles.length > 1 && result['must_change_password'] != true) {
+        final selectedRole = await showDialog<String>(
+          context: context,
+          barrierDismissible: false,
+          builder: (dialogContext) => AlertDialog(
+            title: const Text('Choose dashboard'),
+            content: const Text('This account has more than one role. Which dashboard would you like to open?'),
+            actions: [
+              if (availableRoles.contains('hod'))
+                TextButton(
+                  onPressed: () => Navigator.pop(dialogContext, 'hod'),
+                  child: const Text('HOD Dashboard'),
+                ),
+              if (availableRoles.contains('counsellor'))
+                FilledButton(
+                  onPressed: () => Navigator.pop(dialogContext, 'counsellor'),
+                  child: const Text('Counsellor Dashboard'),
+                ),
+            ],
+          ),
+        );
+        if (!mounted || selectedRole == null) return;
+        role = selectedRole;
+      }
 
       if (result['must_change_password'] == true) {
         Navigator.pushReplacement(
