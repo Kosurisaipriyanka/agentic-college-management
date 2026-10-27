@@ -1,3 +1,4 @@
+
 import os
 
 from dotenv import load_dotenv
@@ -7,6 +8,7 @@ from jose import jwt, JWTError
 
 from app.database import SessionLocal
 from app.models.user import User
+from app.models.counsellor import Counsellor
 
 load_dotenv()
 
@@ -22,11 +24,7 @@ security = HTTPBearer()
 def get_authenticated_user(
     credentials: HTTPAuthorizationCredentials = Depends(security)
 ):
-    """Validate the JWT and load current account state from the database.
-
-    This dependency intentionally does not enforce the first-login password
-    change requirement. Use it only for endpoints needed to change a password.
-    """
+    """Validate JWT and resolve the account's current roles."""
     try:
         payload = jwt.decode(
             credentials.credentials,
@@ -44,9 +42,19 @@ def get_authenticated_user(
         user = db.query(User).filter(User.user_id == user_id).first()
         if not user:
             raise HTTPException(status_code=401, detail="Account no longer exists")
+
+        roles = [user.role]
+        profile = db.query(Counsellor).filter(
+            Counsellor.user_id == user.id
+        ).first()
+
+        if profile and "counsellor" not in roles:
+            roles.append("counsellor")
+
         return {
             "user_id": user.user_id,
             "role": user.role,
+            "roles": roles,
             "must_change_password": bool(user.must_change_password),
         }
     finally:
@@ -56,7 +64,7 @@ def get_authenticated_user(
 def get_current_user(
     current_user=Depends(get_authenticated_user)
 ):
-    """Require a password change before allowing normal protected operations."""
+    """Require a password change before normal protected operations."""
     if current_user["must_change_password"]:
         raise HTTPException(
             status_code=403,
@@ -70,7 +78,8 @@ def get_current_user(
 
 def require_role(required_role: str):
     def role_checker(current_user=Depends(get_current_user)):
-        if current_user["role"] != required_role:
+        roles = current_user.get("roles", [current_user.get("role")])
+        if required_role not in roles:
             raise HTTPException(status_code=403, detail="Access denied")
         return current_user
 
