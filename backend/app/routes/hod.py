@@ -100,23 +100,30 @@ def hod_dashboard(
             credit_record = db.query(CreditProgress).filter(
                 CreditProgress.student_id == student.id
             ).first()
-            student_summary.append({
-                "student_id": student.student_id,
-                "name": student_user.name if student_user else None,
-                "year": student.year,
-                "credits": credit_payload(credit_record)
-            })
             attendance_records = db.query(Attendance).filter(
                 Attendance.student_id == student.id
             ).all()
 
-            overall = calculate_overall_attendance(
-                attendance_records
+            overall = calculate_overall_attendance(attendance_records)
+            has_attendance = any(
+                (record.classes_conducted or 0) > 0 for record in attendance_records
             )
+            student_summary.append({
+                "student_id": student.student_id,
+                "name": student_user.name if student_user else None,
+                "year": student.year,
+                "overall_attendance": round(overall, 2) if has_attendance else None,
+                "attendance_subjects": len(attendance_records),
+                "credits": credit_payload(credit_record)
+            })
 
-            if overall < 75:
+            has_attendance = any(
+                (record.classes_conducted or 0) > 0 for record in attendance_records
+            )
+            if has_attendance and overall < 75:
                 risk_students.append({
                     "student_id": student.student_id,
+                    "name": student_user.name if student_user else None,
                     "year": student.year,
                     "attendance": round(overall, 2),
                     "status": "ALERT"
@@ -219,7 +226,10 @@ def get_risk_students(
                 attendance_records
             )
 
-            if overall < 85:
+            has_attendance = any(
+                (record.classes_conducted or 0) > 0 for record in attendance_records
+            )
+            if has_attendance and overall < 85:
                 user = db.query(User).filter(
                     User.id == student.user_id
                 ).first()
@@ -255,7 +265,10 @@ def get_academic_risk(
             user = db.query(User).filter(User.id == student.user_id).first()
             records = db.query(Attendance).filter(Attendance.student_id == student.id).all()
             overall = calculate_overall_attendance(records)
-            if overall < 75:
+            has_attendance = any(
+                (record.classes_conducted or 0) > 0 for record in records
+            )
+            if has_attendance and overall < 75:
                 risk_students.append({
                     "student_id": student.student_id,
                     "name": user.name if user else None,

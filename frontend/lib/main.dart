@@ -59,17 +59,106 @@ class _LoginPageState extends State<LoginPage> {
   bool loading = false;
   String error = '';
   Future<void> login() async {
-    setState(() { loading = true; error = ''; });
+    setState(() {
+      loading = true;
+      error = '';
+    });
+
     try {
-      final result = await ApiService.instance.login(id.text.trim(), password.text);
+      final result = await ApiService.instance.login(
+        id.text.trim(),
+        password.text,
+      );
+
       if (!mounted) return;
-      Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => DashboardPage(
-        role: (result['role'] as String).toLowerCase(), userId: id.text.trim())));
-    } catch (e) { if (mounted) setState(() => error = e.toString().replaceFirst('Exception: ', '')); }
-    finally { if (mounted) setState(() => loading = false); }
+
+      final role = (result['role'] as String).toLowerCase();
+      final userId = id.text.trim();
+
+      if (result['must_change_password'] == true) {
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(
+            builder: (_) => ChangePasswordPage(
+              role: role,
+              userId: userId,
+              currentPassword: password.text,
+            ),
+          ),
+        );
+      } else {
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(
+            builder: (_) => DashboardPage(
+              role: role,
+              userId: userId,
+            ),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          error = e.toString().replaceFirst('Exception: ', '');
+        });
+      }
+    } finally {
+      if (mounted) setState(() => loading = false);
+    }
   }
   @override
   void dispose() { id.dispose(); password.dispose(); super.dispose(); }
+
+  Widget riskDetailsWidget() {
+    if (widget.role != 'hod') return const SizedBox.shrink();
+    final rawRisks = data?['risk_students'];
+    final risks = rawRisks is List
+        ? rawRisks.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList()
+        : <Map<String, dynamic>>[];
+    final rawSubjectRisks = data?['subject_risks'];
+    final subjectRisks = rawSubjectRisks is List
+        ? rawSubjectRisks.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList()
+        : <Map<String, dynamic>>[];
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      sectionHeading('Students needing attention', 'Students with verified attendance below 75%', Icons.warning_amber_rounded),
+      Card(child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: risks.isEmpty
+          ? const Text('No students are currently below 75% based on imported attendance.')
+          : Column(children: risks.map((s) {
+              final name = (s['name'] ?? 'Student').toString();
+              final id = (s['student_id'] ?? '').toString();
+              final pct = (s['attendance'] as num?)?.toDouble();
+              return ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const CircleAvatar(backgroundColor: Color(0xFFFCE7E7), child: Icon(Icons.warning_amber_rounded, color: Color(0xFFC62828))),
+                title: Text(name, style: const TextStyle(fontWeight: FontWeight.w700)),
+                subtitle: Text('${id.isEmpty ? 'Registration unavailable' : id} · Year ${s['year'] ?? '-'}'),
+                trailing: Text(pct == null ? '—' : '${pct.toStringAsFixed(1)}%', style: const TextStyle(color: Color(0xFFC62828), fontWeight: FontWeight.w800)),
+              );
+            }).toList()),
+      )),
+      if (subjectRisks.isNotEmpty) ...[
+        sectionHeading('Subject-level alerts', 'Subjects below 75% attendance', Icons.menu_book_outlined),
+        Card(child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(children: subjectRisks.map((s) {
+            final subject = (s['subject_name'] ?? s['subject_code'] ?? 'Subject').toString();
+            final pct = (s['attendance'] as num?)?.toDouble();
+            return ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.menu_book_outlined, color: Color(0xFFC62828)),
+              title: Text(subject, style: const TextStyle(fontWeight: FontWeight.w700)),
+              subtitle: Text('${s['student_id'] ?? ''} · Year ${s['year'] ?? '-'}'),
+              trailing: Text(pct == null ? '—' : '${pct.toStringAsFixed(1)}%', style: const TextStyle(color: Color(0xFFC62828), fontWeight: FontWeight.w800)),
+            );
+          }).toList()),
+        )),
+      ],
+    ]);
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
     body: Container(
@@ -203,6 +292,154 @@ class _LoginPageState extends State<LoginPage> {
       ),
     ),
   );
+}
+
+class ChangePasswordPage extends StatefulWidget {
+  final String role;
+  final String userId;
+  final String currentPassword;
+
+  const ChangePasswordPage({
+    super.key,
+    required this.role,
+    required this.userId,
+    required this.currentPassword,
+  });
+
+  @override
+  State<ChangePasswordPage> createState() => _ChangePasswordPageState();
+}
+
+class _ChangePasswordPageState extends State<ChangePasswordPage> {
+  final newPassword = TextEditingController();
+  final confirmPassword = TextEditingController();
+
+  bool loading = false;
+  String error = '';
+
+  Future<void> changePassword() async {
+    final next = newPassword.text;
+    final confirm = confirmPassword.text;
+
+    if (next.length < 12) {
+      setState(() => error = 'Password must be at least 12 characters.');
+      return;
+    }
+    if (next != confirm) {
+      setState(() => error = 'Passwords do not match.');
+      return;
+    }
+    if (next == widget.currentPassword) {
+      setState(() => error = 'Choose a different password.');
+      return;
+    }
+
+    setState(() {
+      loading = true;
+      error = '';
+    });
+
+    try {
+      await ApiService.instance.postJson('/auth/change-password', {
+        'current_password': widget.currentPassword,
+        'new_password': next,
+      });
+
+      if (!mounted) return;
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(
+          builder: (_) => DashboardPage(
+            role: widget.role,
+            userId: widget.userId,
+          ),
+        ),
+      );
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          error = e.toString().replaceFirst('Exception: ', '');
+        });
+      }
+    } finally {
+      if (mounted) setState(() => loading = false);
+    }
+  }
+
+  @override
+  void dispose() {
+    newPassword.dispose();
+    confirmPassword.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Change your password')),
+      body: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 420),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Icon(Icons.lock_reset, size: 64),
+                const SizedBox(height: 16),
+                const Text(
+                  'Set a new password',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  'For your security, change your temporary password before continuing. Use at least 12 characters.',
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 24),
+                TextField(
+                  controller: newPassword,
+                  obscureText: true,
+                  decoration: const InputDecoration(
+                    labelText: 'New password',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: confirmPassword,
+                  obscureText: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Confirm new password',
+                    border: OutlineInputBorder(),
+                  ),
+                  onSubmitted: (_) {
+                    if (!loading) changePassword();
+                  },
+                ),
+                if (error.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  Text(error, style: const TextStyle(color: Colors.red)),
+                ],
+                const SizedBox(height: 20),
+                FilledButton(
+                  onPressed: loading ? null : changePassword,
+                  child: loading
+                      ? const SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Text('Change password and continue'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class DashboardPage extends StatefulWidget {
@@ -649,10 +886,18 @@ class _DashboardPageState extends State<DashboardPage> {
 
   Widget hodOverview() {
     if (widget.role != 'hod') return const SizedBox.shrink();
-    final students = data?['students'];
-    final total = students is List ? students.length : ((data?['total_students'] as num?)?.toInt() ?? 0);
+    final rawStudents = data?['students'];
+    final students = rawStudents is List
+        ? rawStudents.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList()
+        : <Map<String, dynamic>>[];
+    final total = (data?['total_students'] as num?)?.toInt() ?? students.length;
     final risks = data?['risk_students'];
     final alertCount = risks is List ? risks.length : 0;
+    final years = <int, List<Map<String, dynamic>>>{for (var year = 1; year <= 4; year++) year: []};
+    for (final student in students) {
+      final year = int.tryParse((student['year'] ?? '').toString());
+      if (year != null && years.containsKey(year)) years[year]!.add(student);
+    }
     Widget metric(String label, String value, IconData icon, Color color) => Expanded(
       child: Container(
         padding: const EdgeInsets.all(12),
@@ -673,9 +918,27 @@ class _DashboardPageState extends State<DashboardPage> {
         const SizedBox(width: 10),
         metric('Below 75%', alertCount.toString(), Icons.warning_amber_rounded, const Color(0xFFC62828)),
       ]),
-      const SizedBox(height: 4),
-      const Text('Risk counts are based on the attendance data returned by the backend.',
-        style: TextStyle(fontSize: 11, color: Color(0xFF64748B))),
+      const SizedBox(height: 14),
+      const Text('Students by year', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Color(0xFF172B4D))),
+      const SizedBox(height: 8),
+      Wrap(spacing: 8, runSpacing: 8, children: [
+        for (var year = 1; year <= 4; year++)
+          Container(
+            width: 145,
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFFE2E8F0))),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Year $year', style: const TextStyle(fontWeight: FontWeight.w700, color: Color(0xFF2457C5))),
+              const SizedBox(height: 6),
+              Text('${years[year]!.length} students', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+              Text('${years[year]!.where((s) => s['overall_attendance'] is num).length} with attendance data',
+                style: const TextStyle(fontSize: 11, color: Color(0xFF64748B))),
+            ]),
+          ),
+      ]),
+      const SizedBox(height: 8),
+      const Text('Attendance status is calculated from imported class counts. Students without imported attendance remain marked as not available; they are not treated as 0% attendance.',
+        style: TextStyle(fontSize: 11, color: Color(0xFF64748B), height: 1.35)),
     ]);
   }
 
@@ -773,6 +1036,7 @@ class _DashboardPageState extends State<DashboardPage> {
         ),
         const SizedBox(height: 6),
         hodOverview(),
+        riskDetailsWidget(),
         if (data?['overall_attendance'] is num) Card(child: ListTile(
           leading: const Icon(Icons.fact_check, color: Color(0xFF2457C5)),
           title: const Text('Overall attendance', style: TextStyle(fontWeight: FontWeight.w700)),
