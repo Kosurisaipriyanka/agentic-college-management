@@ -49,7 +49,10 @@ class CollegeApp extends StatelessWidget {
 }
 
 class LoginPage extends StatefulWidget {
-  const LoginPage({super.key});
+  final Future<Map<String, dynamic>> Function(String, String)? onLogin;
+
+  const LoginPage({super.key, this.onLogin});
+
   @override
   State<LoginPage> createState() => _LoginPageState();
 }
@@ -65,15 +68,49 @@ class _LoginPageState extends State<LoginPage> {
     });
 
     try {
-      final result = await ApiService.instance.login(
+      final result = await (widget.onLogin ?? ApiService.instance.login)(
         id.text.trim(),
         password.text,
       );
 
       if (!mounted) return;
 
-      final role = (result['role'] as String).toLowerCase();
+      final availableRoles = (result['roles'] is List)
+          ? (result['roles'] as List)
+              .map((value) => value.toString().toLowerCase())
+              .toSet()
+              .toList()
+          : [(result['role'] as String).toLowerCase()];
       final userId = id.text.trim();
+      var role = (result['role'] as String).toLowerCase();
+
+      if (availableRoles.length > 1 &&
+          result['must_change_password'] != true) {
+        final selectedRole = await showDialog<String>(
+          context: context,
+          barrierDismissible: false,
+          builder: (dialogContext) => AlertDialog(
+            title: const Text('Choose dashboard'),
+            content: const Text(
+              'This account has more than one role. Which dashboard would you like to open?',
+            ),
+            actions: [
+              if (availableRoles.contains('hod'))
+                TextButton(
+                  onPressed: () => Navigator.pop(dialogContext, 'hod'),
+                  child: const Text('HOD Dashboard'),
+                ),
+              if (availableRoles.contains('counsellor'))
+                FilledButton(
+                  onPressed: () => Navigator.pop(dialogContext, 'counsellor'),
+                  child: const Text('Counsellor Dashboard'),
+                ),
+            ],
+          ),
+        );
+        if (!mounted || selectedRole == null) return;
+        role = selectedRole;
+      }
 
       if (result['must_change_password'] == true) {
         Navigator.pushReplacement(
@@ -109,55 +146,6 @@ class _LoginPageState extends State<LoginPage> {
   }
   @override
   void dispose() { id.dispose(); password.dispose(); super.dispose(); }
-
-  Widget riskDetailsWidget() {
-    if (widget.role != 'hod') return const SizedBox.shrink();
-    final rawRisks = data?['risk_students'];
-    final risks = rawRisks is List
-        ? rawRisks.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList()
-        : <Map<String, dynamic>>[];
-    final rawSubjectRisks = data?['subject_risks'];
-    final subjectRisks = rawSubjectRisks is List
-        ? rawSubjectRisks.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList()
-        : <Map<String, dynamic>>[];
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      sectionHeading('Students needing attention', 'Students with verified attendance below 75%', Icons.warning_amber_rounded),
-      Card(child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: risks.isEmpty
-          ? const Text('No students are currently below 75% based on imported attendance.')
-          : Column(children: risks.map((s) {
-              final name = (s['name'] ?? 'Student').toString();
-              final id = (s['student_id'] ?? '').toString();
-              final pct = (s['attendance'] as num?)?.toDouble();
-              return ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const CircleAvatar(backgroundColor: Color(0xFFFCE7E7), child: Icon(Icons.warning_amber_rounded, color: Color(0xFFC62828))),
-                title: Text(name, style: const TextStyle(fontWeight: FontWeight.w700)),
-                subtitle: Text('${id.isEmpty ? 'Registration unavailable' : id} · Year ${s['year'] ?? '-'}'),
-                trailing: Text(pct == null ? '—' : '${pct.toStringAsFixed(1)}%', style: const TextStyle(color: Color(0xFFC62828), fontWeight: FontWeight.w800)),
-              );
-            }).toList()),
-      )),
-      if (subjectRisks.isNotEmpty) ...[
-        sectionHeading('Subject-level alerts', 'Subjects below 75% attendance', Icons.menu_book_outlined),
-        Card(child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Column(children: subjectRisks.map((s) {
-            final subject = (s['subject_name'] ?? s['subject_code'] ?? 'Subject').toString();
-            final pct = (s['attendance'] as num?)?.toDouble();
-            return ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.menu_book_outlined, color: Color(0xFFC62828)),
-              title: Text(subject, style: const TextStyle(fontWeight: FontWeight.w700)),
-              subtitle: Text('${s['student_id'] ?? ''} · Year ${s['year'] ?? '-'}'),
-              trailing: Text(pct == null ? '—' : '${pct.toStringAsFixed(1)}%', style: const TextStyle(color: Color(0xFFC62828), fontWeight: FontWeight.w800)),
-            );
-          }).toList()),
-        )),
-      ],
-    ]);
-  }
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -869,6 +857,55 @@ class _DashboardPageState extends State<DashboardPage> {
       ),
     );
   }
+  Widget riskDetailsWidget() {
+    if (widget.role != 'hod') return const SizedBox.shrink();
+    final rawRisks = data?['risk_students'];
+    final risks = rawRisks is List
+        ? rawRisks.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList()
+        : <Map<String, dynamic>>[];
+    final rawSubjectRisks = data?['subject_risks'];
+    final subjectRisks = rawSubjectRisks is List
+        ? rawSubjectRisks.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList()
+        : <Map<String, dynamic>>[];
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      sectionHeading('Students needing attention', 'Students with verified attendance below 75%', Icons.warning_amber_rounded),
+      Card(child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: risks.isEmpty
+          ? const Text('No students are currently below 75% based on imported attendance.')
+          : Column(children: risks.map((s) {
+              final name = (s['name'] ?? 'Student').toString();
+              final id = (s['student_id'] ?? '').toString();
+              final pct = (s['attendance'] as num?)?.toDouble();
+              return ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const CircleAvatar(backgroundColor: Color(0xFFFCE7E7), child: Icon(Icons.warning_amber_rounded, color: Color(0xFFC62828))),
+                title: Text(name, style: const TextStyle(fontWeight: FontWeight.w700)),
+                subtitle: Text('${id.isEmpty ? 'Registration unavailable' : id} · Year ${s['year'] ?? '-'}'),
+                trailing: Text(pct == null ? '—' : '${pct.toStringAsFixed(1)}%', style: const TextStyle(color: Color(0xFFC62828), fontWeight: FontWeight.w800)),
+              );
+            }).toList()),
+      )),
+      if (subjectRisks.isNotEmpty) ...[
+        sectionHeading('Subject-level alerts', 'Subjects below 75% attendance', Icons.menu_book_outlined),
+        Card(child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(children: subjectRisks.map((s) {
+            final subject = (s['subject_name'] ?? s['subject_code'] ?? 'Subject').toString();
+            final pct = (s['attendance'] as num?)?.toDouble();
+            return ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.menu_book_outlined, color: Color(0xFFC62828)),
+              title: Text(subject, style: const TextStyle(fontWeight: FontWeight.w700)),
+              subtitle: Text('${s['student_id'] ?? ''} · Year ${s['year'] ?? '-'}'),
+              trailing: Text(pct == null ? '—' : '${pct.toStringAsFixed(1)}%', style: const TextStyle(color: Color(0xFFC62828), fontWeight: FontWeight.w800)),
+            );
+          }).toList()),
+        )),
+      ],
+    ]);
+  }
+
   Widget sectionHeading(String title, String subtitle, IconData icon) => Padding(
     padding: const EdgeInsets.fromLTRB(4, 14, 4, 8),
     child: Row(children: [
