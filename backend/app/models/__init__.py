@@ -14,3 +14,4 @@ from app.models.student_counsellor_assignment import StudentCounsellorAssignment
 from app.models.credit_progress import CreditProgress
 from app.models.image_message import ImageMessage
 from app.models.agent_message_draft import AgentMessageDraft
+from app.models.consumed_mapping_import_token import ConsumedMappingImportToken
