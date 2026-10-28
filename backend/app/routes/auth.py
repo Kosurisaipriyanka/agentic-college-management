@@ -5,11 +5,17 @@ from dotenv import load_dotenv
 from fastapi import APIRouter, Depends, HTTPException
 from jose import jwt
 from passlib.context import CryptContext
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from app.database import SessionLocal
+from app.models.counsellor import Counsellor
 from app.models.user import User
-from app.utils.auth_utils import get_authenticated_user, get_current_user
+from app.utils.auth_utils import (
+    get_authenticated_user,
+    get_current_user,
+    password_token_version,
+    validate_bcrypt_password,
+)
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 
@@ -26,10 +32,20 @@ class LoginRequest(BaseModel):
     user_id: str = Field(min_length=1, max_length=100)
     password: str = Field(min_length=1, max_length=128)
 
+    @field_validator("password")
+    @classmethod
+    def password_fits_bcrypt(cls, value):
+        return validate_bcrypt_password(value)
+
 
 class ChangePasswordRequest(BaseModel):
     current_password: str = Field(min_length=1, max_length=128)
     new_password: str = Field(min_length=12, max_length=128)
+
+    @field_validator("current_password", "new_password")
+    @classmethod
+    def passwords_fit_bcrypt(cls, value):
+        return validate_bcrypt_password(value)
 
 
 def verify_and_upgrade_password(user: User, password: str, db) -> bool:
@@ -68,10 +84,21 @@ def login(data: LoginRequest):
         if not verify_and_upgrade_password(user, data.password, db):
             raise HTTPException(status_code=401, detail="Invalid user ID or password")
 
+        roles = [user.role]
+        counsellor_profile = (
+            db.query(Counsellor)
+            .filter(Counsellor.user_id == user.id)
+            .first()
+        )
+        if counsellor_profile and "counsellor" not in roles:
+            roles.append("counsellor")
+
         token = jwt.encode(
             {
                 "user_id": user.user_id,
                 "role": user.role,
+                "roles": roles,
+                "pwdv": password_token_version(user.password_hash),
                 "exp": datetime.now(timezone.utc) + timedelta(hours=2),
             },
             SECRET_KEY,
@@ -82,6 +109,7 @@ def login(data: LoginRequest):
             "access_token": token,
             "token_type": "bearer",
             "role": user.role,
+            "roles": roles,
             "must_change_password": bool(user.must_change_password),
         }
     finally:

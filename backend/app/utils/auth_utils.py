@@ -1,4 +1,6 @@
 
+import hashlib
+import hmac
 import os
 
 from dotenv import load_dotenv
@@ -19,6 +21,22 @@ if not SECRET_KEY:
     raise RuntimeError("JWT_SECRET_KEY is missing from .env")
 
 security = HTTPBearer()
+
+MAX_BCRYPT_PASSWORD_BYTES = 72
+
+
+def validate_bcrypt_password(password: str) -> str:
+    if len(password.encode("utf-8")) > MAX_BCRYPT_PASSWORD_BYTES:
+        raise ValueError("Password must not exceed 72 UTF-8 bytes for bcrypt")
+    return password
+
+
+def password_token_version(password_hash: str) -> str:
+    return hmac.new(
+        SECRET_KEY.encode("utf-8"),
+        (password_hash or "").encode("utf-8"),
+        hashlib.sha256,
+    ).hexdigest()
 
 
 def get_authenticated_user(
@@ -42,6 +60,13 @@ def get_authenticated_user(
         user = db.query(User).filter(User.user_id == user_id).first()
         if not user:
             raise HTTPException(status_code=401, detail="Account no longer exists")
+
+        token_version = payload.get("pwdv")
+        if not isinstance(token_version, str) or not hmac.compare_digest(
+            token_version,
+            password_token_version(user.password_hash),
+        ):
+            raise HTTPException(status_code=401, detail="Invalid or expired token")
 
         roles = [user.role]
         profile = db.query(Counsellor).filter(

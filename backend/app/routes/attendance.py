@@ -114,6 +114,24 @@ def get_class_count(row, columns, available_columns):
     return total
 
 
+def validate_attendance_percentage(
+    percentage,
+    classes_attended,
+    classes_conducted,
+):
+    """Require the imported percentage to match the counts, rounded to 2 decimals."""
+    expected = (
+        round(classes_attended / classes_conducted * 100, 2)
+        if classes_conducted
+        else 0.0
+    )
+    if percentage != expected:
+        raise ValueError(
+            "Attendance percentage must match attended/conducted counts "
+            f"(expected {expected:.2f})"
+        )
+
+
 @router.post("/upload")
 async def upload_attendance(
     file: UploadFile = File(...),
@@ -284,6 +302,12 @@ async def upload_attendance(
                     raise ValueError(
                         "Attended classes cannot exceed conducted classes"
                     )
+
+                validate_attendance_percentage(
+                    percentage,
+                    classes_attended,
+                    classes_conducted,
+                )
 
                 # Find the student.
                 student = db.query(Student).filter(

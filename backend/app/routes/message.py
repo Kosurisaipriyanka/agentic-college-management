@@ -48,17 +48,31 @@ def normalize_department(department: str) -> str:
     return value
 
 
+def has_effective_role(db, user: User, role: str) -> bool:
+    if user.role == role:
+        return True
+    if role != "counsellor":
+        return False
+    return (
+        db.query(Counsellor)
+        .filter(Counsellor.user_id == user.id)
+        .first()
+        is not None
+    )
+
+
 def can_communicate(db, user1: User, user2: User) -> bool:
     # Communication is only between a parent and a counsellor.
-    if {user1.role, user2.role} != {"parent", "counsellor"}:
+    user1_is_parent = has_effective_role(db, user1, "parent")
+    user2_is_parent = has_effective_role(db, user2, "parent")
+    user1_is_counsellor = has_effective_role(db, user1, "counsellor")
+    user2_is_counsellor = has_effective_role(db, user2, "counsellor")
+    if user1_is_parent and user2_is_counsellor:
+        parent_user, counsellor_user = user1, user2
+    elif user2_is_parent and user1_is_counsellor:
+        parent_user, counsellor_user = user2, user1
+    else:
         return False
-
-    parent_user = (
-        user1 if user1.role == "parent" else user2
-    )
-    counsellor_user = (
-        user1 if user1.role == "counsellor" else user2
-    )
 
     parent_profile = db.query(Parent).filter(
         Parent.user_id == parent_user.id
@@ -90,7 +104,8 @@ def can_communicate(db, user1: User, user2: User) -> bool:
 
 
 def get_allowed_current_user(db, token_user):
-    if token_user["role"] not in ("parent", "counsellor"):
+    roles = token_user.get("roles", [token_user.get("role")])
+    if not any(role in roles for role in ("parent", "counsellor")):
         raise HTTPException(
             status_code=403,
             detail="Only parents and counsellors can use messaging"
@@ -98,13 +113,21 @@ def get_allowed_current_user(db, token_user):
 
     user = get_user(db, token_user["user_id"])
 
-    if not user or user.role != token_user["role"]:
+    if not user or user.role != token_user.get("role"):
         raise HTTPException(
             status_code=401,
             detail="User account not found or role mismatch"
         )
 
-    return user
+    if "parent" in roles and user.role == "parent":
+        return user
+    if "counsellor" in roles and has_effective_role(db, user, "counsellor"):
+        return user
+
+    raise HTTPException(
+        status_code=403,
+        detail="Only parents and counsellors can use messaging"
+    )
 
 
 @router.post("/send")
@@ -418,4 +441,3 @@ def list_image_messages(current_user=Depends(get_current_user)):
         return {"total_messages": len(result), "messages": result}
     finally:
         db.close()
-

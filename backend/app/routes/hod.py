@@ -1,6 +1,6 @@
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from passlib.context import CryptContext
 
 from app.database import SessionLocal
@@ -16,7 +16,7 @@ from app.models.credit_progress import CreditProgress
 from app.models.parent import Parent
 from app.models.department import Department
 from app.routes.credit_progress import credit_payload
-from app.utils.auth_utils import require_role
+from app.utils.auth_utils import require_role, validate_bcrypt_password
 
 
 router = APIRouter(
@@ -391,6 +391,11 @@ class ProvisionAccountRequest(BaseModel):
     registration_number: str | None = Field(default=None, max_length=50)
     department: str | None = Field(default=None, max_length=80)
 
+    @field_validator("password")
+    @classmethod
+    def password_fits_bcrypt(cls, value):
+        return validate_bcrypt_password(value)
+
 
 @router.post("/provision-account")
 def provision_account(
@@ -497,4 +502,3 @@ def provision_account(
         raise HTTPException(status_code=500, detail="Account provisioning failed")
     finally:
         db.close()
-
