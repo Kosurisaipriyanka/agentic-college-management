@@ -1,14 +1,13 @@
-import 'dart:io';
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:speech_to_text/speech_to_text.dart' as stt;
-import 'package:record/record.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:audioplayers/audioplayers.dart';
 import 'api_service.dart';
 import 'hod_tools.dart';
 import 'agent_review.dart';
+import 'voice_recording.dart';
 
 void main() => runApp(const CollegeApp());
 
@@ -446,16 +445,17 @@ class _DashboardPageState extends State<DashboardPage> {
   final caption = TextEditingController();
   final messageReceiver = TextEditingController();
   final messageText = TextEditingController();
-  File? image;
+  Uint8List? imageBytes;
+  String? imageFilename;
   String importReport = '';
   String rosterReport = '';
   List<Map<String, dynamic>> receivedMessages = [];
   bool messagesLoading = false;
   final speech = stt.SpeechToText();
   bool listening = false;
-  final recorder = AudioRecorder();
+  final recorder = VoiceRecording();
   final player = AudioPlayer();
-  String? recordedVoicePath;
+  RecordedVoice? recordedVoice;
   bool recordingVoice = false;
   bool voiceLoading = false;
   List<Map<String, dynamic>> receivedVoiceMessages = [];
@@ -485,14 +485,27 @@ class _DashboardPageState extends State<DashboardPage> {
   void notice(String s) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(s))); }
   Future<void> chooseImage() async {
     final picked = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 85);
-    if (picked != null && mounted) setState(() => image = File(picked.path));
+    if (picked != null) {
+      final bytes = await picked.readAsBytes();
+      if (mounted) {
+        setState(() {
+          imageBytes = bytes;
+          imageFilename = picked.name;
+        });
+      }
+    }
   }
 
   Future<void> uploadAttendance() async {
-    final picked = await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: ['csv', 'xlsx']);
-    if (picked.isEmpty || picked.first.path == null) return;
+    final picked = await FilePicker.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: ['csv', 'xlsx'],
+    );
+    if (picked.isEmpty) return;
     try {
-      final result = await ApiService.instance.uploadAttendance(File(picked.first.path!));
+      final file = picked.first;
+      final bytes = await file.readAsBytes();
+      final result = await ApiService.instance.uploadAttendance(file.name, bytes);
       final errors = (result['errors'] as List?)?.map((e) => e.toString()).take(5).join('\n') ?? '';
       setState(() => importReport = 'File: ' + (result['filename'] ?? '').toString() +
         '\nRows: ' + (result['total_rows'] ?? 0).toString() +
@@ -506,12 +519,24 @@ class _DashboardPageState extends State<DashboardPage> {
   }
 
   Future<void> sendImage() async {
-    if (image == null || parentId.text.trim().isEmpty || studentId.text.trim().isEmpty) {
+    final bytes = imageBytes;
+    final filename = imageFilename;
+    if (bytes == null || filename == null || parentId.text.trim().isEmpty || studentId.text.trim().isEmpty) {
       notice('Enter the student ID and parent user ID, then choose an image.'); return;
     }
     try {
-      await ApiService.instance.sendImage(parentId.text.trim(), studentId.text.trim(), image!, caption.text.trim());
-      setState(() => image = null); notice('Image sent successfully.');
+      await ApiService.instance.sendImage(
+        parentId.text.trim(),
+        studentId.text.trim(),
+        filename,
+        bytes,
+        caption.text.trim(),
+      );
+      setState(() {
+        imageBytes = null;
+        imageFilename = null;
+      });
+      notice('Image sent successfully.');
     } catch (e) { notice(e.toString().replaceFirst('Exception: ', '')); }
   }
   Future<void> speechInput(TextEditingController target) async {
@@ -554,10 +579,15 @@ class _DashboardPageState extends State<DashboardPage> {
 
 
   Future<void> uploadRoster(String endpoint) async {
-    final picked = await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: ['csv', 'xlsx']);
-    if (picked.isEmpty || picked.first.path == null) return;
+    final picked = await FilePicker.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: ['csv', 'xlsx'],
+    );
+    if (picked.isEmpty) return;
     try {
-      final result = await ApiService.instance.uploadRoster(endpoint, File(picked.first.path!));
+      final file = picked.first;
+      final bytes = await file.readAsBytes();
+      final result = await ApiService.instance.uploadRoster(endpoint, file.name, bytes);
       final errors = (result['errors'] as List?)?.map((e) => e.toString()).take(5).join('\n') ?? '';
       setState(() => rosterReport = 'File: ' + (result['filename'] ?? '').toString() +
         '\nRows: ' + (result['total_rows'] ?? 0).toString() +
@@ -606,8 +636,8 @@ class _DashboardPageState extends State<DashboardPage> {
         tooltip: 'Speak Telugu caption', onPressed: listening ? () async { await speech.stop(); setState(() => listening = false); } : () => speechInput(caption),
         icon: Icon(listening ? Icons.mic : Icons.mic_none)))),
       const SizedBox(height: 8),
-      Row(children: [OutlinedButton.icon(onPressed: chooseImage, icon: const Icon(Icons.image), label: const Text('Choose image')), const SizedBox(width: 8), Expanded(child: Text(image?.path.split(Platform.pathSeparator).last ?? 'No image selected', overflow: TextOverflow.ellipsis))]),
-      if (image != null) Padding(padding: const EdgeInsets.all(8), child: Image.file(image!, height: 130)),
+      Row(children: [OutlinedButton.icon(onPressed: chooseImage, icon: const Icon(Icons.image), label: const Text('Choose image')), const SizedBox(width: 8), Expanded(child: Text(imageFilename ?? 'No image selected', overflow: TextOverflow.ellipsis))]),
+      if (imageBytes != null) Padding(padding: const EdgeInsets.all(8), child: Image.memory(imageBytes!, height: 130)),
       FilledButton.icon(onPressed: sendImage, icon: const Icon(Icons.send), label: const Text('Send image'))
     ])));
   }
@@ -656,27 +686,30 @@ class _DashboardPageState extends State<DashboardPage> {
 
   Future<void> startVoiceRecording() async {
     try {
-      if (!await recorder.hasPermission()) { notice('Microphone permission is required.'); return; }
-      final directory = await getTemporaryDirectory();
-      recordedVoicePath = directory.path + '/voice_' + DateTime.now().millisecondsSinceEpoch.toString() + '.m4a';
-      await recorder.start(const RecordConfig(encoder: AudioEncoder.aacLc), path: recordedVoicePath!);
-      setState(() => recordingVoice = true);
+      await recorder.start();
+      if (mounted) setState(() { recordingVoice = true; recordedVoice = null; });
     } catch (e) { notice('Could not start recording: ' + e.toString()); }
   }
   Future<void> stopVoiceRecording() async {
     try {
-      final path = await recorder.stop();
-      setState(() { recordingVoice = false; recordedVoicePath = path ?? recordedVoicePath; });
-      notice(recordedVoicePath == null ? 'Recording was not saved.' : 'Voice recording ready to send.');
+      final result = await recorder.stop();
+      if (!mounted) return;
+      setState(() { recordingVoice = false; recordedVoice = result; });
+      notice('Voice recording ready to send.');
     } catch (e) { notice('Could not stop recording: ' + e.toString()); }
   }
   Future<void> sendVoiceRecording() async {
-    if (messageReceiver.text.trim().isEmpty || recordedVoicePath == null) {
+    final recording = recordedVoice;
+    if (messageReceiver.text.trim().isEmpty || recording == null) {
       notice('Enter recipient user ID and record a voice message first.'); return;
     }
     try {
-      await ApiService.instance.uploadVoice(messageReceiver.text.trim(), File(recordedVoicePath!));
-      setState(() => recordedVoicePath = null);
+      await ApiService.instance.uploadVoice(
+        messageReceiver.text.trim(),
+        recording.bytes,
+        filename: recording.filename,
+      );
+      if (mounted) setState(() => recordedVoice = null);
       notice('Voice message sent.');
     } catch (e) { notice(e.toString().replaceFirst('Exception: ', '')); }
   }
@@ -756,10 +789,10 @@ class _DashboardPageState extends State<DashboardPage> {
           Expanded(child: OutlinedButton.icon(onPressed: recordingVoice ? stopVoiceRecording : startVoiceRecording,
             icon: Icon(recordingVoice ? Icons.stop : Icons.mic), label: Text(recordingVoice ? 'Stop recording' : 'Start recording'))),
           const SizedBox(width: 8),
-          Expanded(child: FilledButton.icon(onPressed: recordedVoicePath == null ? null : sendVoiceRecording,
+          Expanded(child: FilledButton.icon(onPressed: recordedVoice == null ? null : sendVoiceRecording,
             icon: const Icon(Icons.send), label: const Text('Send voice')))
         ]),
-        if (recordedVoicePath != null) Text('Recording ready: ' + recordedVoicePath!.split(Platform.pathSeparator).last),
+        if (recordedVoice != null) Text('Recording ready: ${recordedVoice!.filename}'),
         OutlinedButton.icon(onPressed: voiceLoading ? null : loadVoiceMessages,
           icon: const Icon(Icons.refresh), label: Text(voiceLoading ? 'Loading…' : 'Refresh received voice')),
         ...receivedVoiceMessages.map((voice) => ListTile(
@@ -863,10 +896,6 @@ class _DashboardPageState extends State<DashboardPage> {
     final risks = rawRisks is List
         ? rawRisks.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList()
         : <Map<String, dynamic>>[];
-    final rawSubjectRisks = data?['subject_risks'];
-    final subjectRisks = rawSubjectRisks is List
-        ? rawSubjectRisks.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList()
-        : <Map<String, dynamic>>[];
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       sectionHeading('Students needing attention', 'Students with verified attendance below 75%', Icons.warning_amber_rounded),
       Card(child: Padding(
@@ -886,23 +915,6 @@ class _DashboardPageState extends State<DashboardPage> {
               );
             }).toList()),
       )),
-      if (subjectRisks.isNotEmpty) ...[
-        sectionHeading('Subject-level alerts', 'Subjects below 75% attendance', Icons.menu_book_outlined),
-        Card(child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Column(children: subjectRisks.map((s) {
-            final subject = (s['subject_name'] ?? s['subject_code'] ?? 'Subject').toString();
-            final pct = (s['attendance'] as num?)?.toDouble();
-            return ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.menu_book_outlined, color: Color(0xFFC62828)),
-              title: Text(subject, style: const TextStyle(fontWeight: FontWeight.w700)),
-              subtitle: Text('${s['student_id'] ?? ''} · Year ${s['year'] ?? '-'}'),
-              trailing: Text(pct == null ? '—' : '${pct.toStringAsFixed(1)}%', style: const TextStyle(color: Color(0xFFC62828), fontWeight: FontWeight.w800)),
-            );
-          }).toList()),
-        )),
-      ],
     ]);
   }
 
