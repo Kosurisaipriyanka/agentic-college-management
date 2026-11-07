@@ -62,6 +62,12 @@ The new password must be at least 12 characters and different from the current p
 
 While `must_change_password` is true, normal protected endpoints using the shared `get_current_user` / `require_role` dependencies return HTTP 403 with error code `PASSWORD_CHANGE_REQUIRED`. The password-change endpoint remains available so users can complete the required step. Any route using custom authentication must also enforce the same flag.
 
+## Authorized counsellor account recovery
+
+If a counsellor cannot authenticate with the expected initial credential, do not inspect or disclose the stored password hash. The ID-based initial-password convention does not prove which credential is currently set. An authorized HOD can recover the verified counsellor account using `POST /hod/provision-account` with role `counsellor`, the verified 4-digit employee ID, the counsellor's verified name, and department `Internet of Things`.
+
+Generate a unique, high-entropy one-time password locally using an approved password manager or secret generator. Do not reuse the ID-based initial-password convention. Provide the one-time password to the counsellor over a separate approved secure channel. The endpoint stores only a bcrypt hash and marks the account `must_change_password`; after signing in, the counsellor must change it before accessing the dashboard. The reset changes no student assignments. Never send the reset password in email, chat, logs, source control, or a shared terminal transcript.
+
 ## Existing SQLite databases
 
 On application startup, a missing `must_change_password` column is added to the existing SQLite `users` table. Existing accounts default to false; the provisioning script enables the flag for newly created accounts.

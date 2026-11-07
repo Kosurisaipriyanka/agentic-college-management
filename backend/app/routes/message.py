@@ -291,6 +291,12 @@ IMAGE_SIGNATURES = {
     ".jpeg": lambda data: data.startswith(bytes.fromhex("ffd8ff")),
     ".webp": lambda data: len(data) >= 12 and data[:4] == b"RIFF" and data[8:12] == b"WEBP",
 }
+IMAGE_MEDIA_TYPES = {
+    ".png": "image/png",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".webp": "image/webp",
+}
 
 
 @router.post("/send-image")
@@ -402,10 +408,10 @@ def get_image_message(image_message_id: int, current_user=Depends(get_current_us
             raise HTTPException(status_code=400, detail="Invalid image path")
         if not image_path.is_file():
             raise HTTPException(status_code=404, detail="Image file not found")
-        media_type = {
-    ".png": lambda data: data.startswith(bytes.fromhex("89504e470d0a1a0a")),
-    ".jpeg": lambda data: data.startswith(bytes.fromhex("ffd8ff")),
-        }.get(image_path.suffix.lower(), "application/octet-stream")
+        media_type = IMAGE_MEDIA_TYPES.get(
+            image_path.suffix.lower(),
+            "application/octet-stream",
+        )
         return FileResponse(path=image_path, media_type=media_type)
     finally:
         db.close()

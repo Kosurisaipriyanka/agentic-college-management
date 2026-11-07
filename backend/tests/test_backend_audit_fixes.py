@@ -23,7 +23,13 @@ from app.models.parent import Parent
 from app.models.student import Student
 from app.models.student_counsellor_assignment import StudentCounsellorAssignment
 from app.models.user import User
-from app.routes import attendance, auth, counsellor_mapping_import, message
+from app.routes import (
+    attendance,
+    auth,
+    counsellor as counsellor_dashboard,
+    counsellor_mapping_import,
+    message,
+)
 from app.utils import auth_utils
 
 
@@ -39,6 +45,7 @@ def test_session_factory(monkeypatch):
     monkeypatch.setattr(message, "SessionLocal", factory)
     monkeypatch.setattr(auth, "SessionLocal", factory)
     monkeypatch.setattr(auth_utils, "SessionLocal", factory)
+    monkeypatch.setattr(counsellor_dashboard, "SessionLocal", factory)
     monkeypatch.setattr(counsellor_mapping_import, "SessionLocal", factory)
     yield factory
     engine.dispose()
@@ -189,6 +196,74 @@ def test_hod_without_counsellor_role_cannot_use_text_message_endpoints(
         response = getattr(client, method)(path, json=payload) if payload else getattr(client, method)(path)
 
     assert response.status_code == 403
+
+
+def test_counsellor_dashboard_uses_login_id_for_duplicate_display_names(
+    test_session_factory,
+):
+    session = test_session_factory()
+    primary_user = User(
+        user_id="8231",
+        name="Dr. P Eswar",
+        password_hash="hash",
+        role="counsellor",
+    )
+    duplicate_user = User(
+        user_id="peswar@kluniversity.in",
+        name="Dr. P Eswar",
+        password_hash="hash",
+        role="counsellor",
+    )
+    student_user = User(
+        user_id="STUDENT2300100008",
+        name="Assigned Student",
+        password_hash="hash",
+        role="student",
+    )
+    session.add_all([primary_user, duplicate_user, student_user])
+    session.flush()
+
+    primary_profile = Counsellor(
+        user_id=primary_user.id,
+        department="Internet of Things",
+    )
+    duplicate_profile = Counsellor(
+        user_id=duplicate_user.id,
+        department="Internet of Things",
+    )
+    student = Student(
+        user_id=student_user.id,
+        student_id="2300100008",
+        department="Internet of Things",
+        year=1,
+    )
+    session.add_all([primary_profile, duplicate_profile, student])
+    session.flush()
+    session.add(
+        StudentCounsellorAssignment(
+            student_id=student.id,
+            counsellor_id=primary_profile.id,
+        )
+    )
+    session.commit()
+    session.close()
+
+    primary_dashboard = counsellor_dashboard.counsellor_dashboard(
+        current_user={"user_id": "8231", "role": "counsellor"}
+    )
+    duplicate_dashboard = counsellor_dashboard.counsellor_dashboard(
+        current_user={
+            "user_id": "peswar@kluniversity.in",
+            "role": "counsellor",
+        }
+    )
+
+    assert primary_dashboard["total_students"] == 1
+    assert [item["student_id"] for item in primary_dashboard["students"]] == [
+        "2300100008"
+    ]
+    assert duplicate_dashboard["total_students"] == 0
+    assert duplicate_dashboard["students"] == []
 
 
 @pytest.mark.parametrize(

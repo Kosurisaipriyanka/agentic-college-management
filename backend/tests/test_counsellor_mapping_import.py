@@ -178,6 +178,93 @@ def test_invalid_mapping_preserves_existing_counsellor_assignment(
     assert result["removed_assignments"] == 0
 
 
+def test_mapping_does_not_create_a_counsellor_profile_for_a_hod_account(
+    test_session_factory, monkeypatch
+):
+    session = test_session_factory()
+    _add_student(session, "STUDENT250")
+    session.add(
+        User(
+            user_id="2462",
+            name="Dr. P Satyanarayana",
+            password_hash="hash",
+            role="hod",
+        )
+    )
+    session.commit()
+    session.close()
+    _mock_workbook(
+        monkeypatch,
+        [_row("STUDENT250", "Dr. P Satyanarayana", "2462")],
+    )
+
+    preview = _preview([])
+    assert preview["plan"]["account_changes"] == []
+    assert preview["plan"]["new_assignments"] == []
+    assert preview["plan"]["unresolved"][0]["reason"] == (
+        "Employee ID 2462 already belongs to role hod; "
+        "no account or assignment was changed"
+    )
+
+    result = _apply(preview["confirmation_token"])
+    session = test_session_factory()
+    hod = session.query(User).filter(User.user_id == "2462").one()
+    assert hod.role == "hod"
+    assert session.query(Counsellor).filter(Counsellor.user_id == hod.id).count() == 0
+    assert session.query(StudentCounsellorAssignment).count() == 0
+    session.close()
+    assert result["unresolved_count"] == 1
+
+
+def test_mapping_rejects_a_hod_account_with_a_counsellor_profile(
+    test_session_factory, monkeypatch
+):
+    session = test_session_factory()
+    student = _add_student(session, "STUDENT251")
+    hod = User(
+        user_id="2463",
+        name="Dual Role HOD",
+        password_hash="hash",
+        role="hod",
+    )
+    session.add(hod)
+    session.flush()
+    profile = Counsellor(
+        user_id=hod.id,
+        department="Internet of Things",
+    )
+    session.add(profile)
+    session.commit()
+    student_id = student.id
+    profile_id = profile.id
+    session.close()
+    _mock_workbook(
+        monkeypatch,
+        [_row("STUDENT251", "Dual Role HOD", "2463")],
+    )
+
+    preview = _preview([])
+    assert preview["plan"]["new_assignments"] == []
+    assert preview["plan"]["unresolved"][0]["reason"] == (
+        "Employee ID 2463 already belongs to role hod; "
+        "no account or assignment was changed"
+    )
+    result = _apply(preview["confirmation_token"])
+
+    session = test_session_factory()
+    assert (
+        session.query(StudentCounsellorAssignment)
+        .filter(StudentCounsellorAssignment.student_id == student_id)
+        .count()
+        == 0
+    )
+    assert session.query(Counsellor).filter(Counsellor.id == profile_id).count() == 1
+    assert session.query(User).filter(User.user_id == "2463").one().role == "hod"
+    session.close()
+    assert result["created_assignments"] == 0
+    assert result["unresolved_count"] == 1
+
+
 def test_preview_is_read_only_and_confirmed_import_creates_account_and_assignment(
     test_session_factory, monkeypatch
 ):

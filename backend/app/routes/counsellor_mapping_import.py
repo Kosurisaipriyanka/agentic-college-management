@@ -196,13 +196,7 @@ def _build_import_plan(db, filename, df):
             continue
 
         user = db.query(User).filter(User.user_id == employee_id).first()
-        is_matching_hod_counsellor = bool(
-            user
-            and user.role == "hod"
-            and (user.name or "").strip().casefold()
-            == counsellor_name.strip().casefold()
-        )
-        if user and user.role != "counsellor" and not is_matching_hod_counsellor:
+        if user and user.role != "counsellor":
             plan["unresolved"].append(
                 {
                     "student_id": student_id,

@@ -77,13 +77,36 @@ def read_counsellors(path, employee_column=None, name_column=None):
     file_path = Path(path)
     if not file_path.exists():
         raise FileNotFoundError(f"Counsellor workbook not found: {file_path}")
-    frame = (
-        pd.read_excel(file_path)
-        if file_path.suffix.lower() in {".xlsx", ".xls"}
-        else pd.read_csv(file_path)
-    )
+    if file_path.suffix.lower() in {".xlsx", ".xls"}:
+        sheets = pd.read_excel(file_path, sheet_name=None, dtype=str)
+        mapping_sheet = next(
+            (
+                sheet_name
+                for sheet_name in sheets
+                if sheet_name.strip().casefold() == "hod and counsellors"
+            ),
+            None,
+        )
+        frame = sheets[mapping_sheet] if mapping_sheet else next(iter(sheets.values()))
+    else:
+        frame = pd.read_csv(file_path, dtype=str)
     if frame.empty:
         raise ValueError(f"Counsellor file contains no rows: {file_path}")
+
+    role_column = next(
+        (
+            column
+            for column in frame.columns
+            if normalized_header(column) == "role"
+        ),
+        None,
+    )
+    if role_column is not None:
+        frame = frame[
+            frame[role_column].map(clean).str.casefold() == "counsellor"
+        ]
+        if frame.empty:
+            raise ValueError("No valid counsellor rows found in the supplied file.")
 
     employee_column = choose_column(
         frame.columns, employee_column, EMPLOYEE_ID_HEADERS, "employee ID"
@@ -94,7 +117,11 @@ def read_counsellors(path, employee_column=None, name_column=None):
     for row_number, (_, row) in enumerate(frame.iterrows(), start=2):
         employee_id, name = clean(row[employee_column]), clean(row[name_column])
         if not employee_id and not name:
-            continue
+            if role_column is None:
+                continue
+            raise ValueError(
+                f"Counsellor row {row_number} has a missing employee ID or name."
+            )
         if not employee_id or not name:
             raise ValueError(
                 f"Counsellor row {row_number} has a missing employee ID or name."

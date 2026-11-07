@@ -59,6 +59,30 @@ def verify_and_upgrade_password(user: User, password: str, db) -> bool:
         return False
 
 
+def create_access_token(user: User, db):
+    roles = [user.role]
+    counsellor_profile = (
+        db.query(Counsellor)
+        .filter(Counsellor.user_id == user.id)
+        .first()
+    )
+    if counsellor_profile and "counsellor" not in roles:
+        roles.append("counsellor")
+
+    token = jwt.encode(
+        {
+            "user_id": user.user_id,
+            "role": user.role,
+            "roles": roles,
+            "pwdv": password_token_version(user.password_hash),
+            "exp": datetime.now(timezone.utc) + timedelta(hours=2),
+        },
+        SECRET_KEY,
+        algorithm=ALGORITHM,
+    )
+    return token, roles
+
+
 @router.post("/login")
 def login(data: LoginRequest):
     db = SessionLocal()
@@ -84,26 +108,7 @@ def login(data: LoginRequest):
         if not verify_and_upgrade_password(user, data.password, db):
             raise HTTPException(status_code=401, detail="Invalid user ID or password")
 
-        roles = [user.role]
-        counsellor_profile = (
-            db.query(Counsellor)
-            .filter(Counsellor.user_id == user.id)
-            .first()
-        )
-        if counsellor_profile and "counsellor" not in roles:
-            roles.append("counsellor")
-
-        token = jwt.encode(
-            {
-                "user_id": user.user_id,
-                "role": user.role,
-                "roles": roles,
-                "pwdv": password_token_version(user.password_hash),
-                "exp": datetime.now(timezone.utc) + timedelta(hours=2),
-            },
-            SECRET_KEY,
-            algorithm=ALGORITHM,
-        )
+        token, roles = create_access_token(user, db)
         return {
             "message": "Login successful",
             "access_token": token,
@@ -139,9 +144,14 @@ def change_password(
 
         user.password_hash = pwd_context.hash(data.new_password)
         user.must_change_password = False
+        token, roles = create_access_token(user, db)
         db.commit()
         return {
             "message": "Password changed successfully",
+            "access_token": token,
+            "token_type": "bearer",
+            "role": user.role,
+            "roles": roles,
             "must_change_password": False,
         }
     finally:

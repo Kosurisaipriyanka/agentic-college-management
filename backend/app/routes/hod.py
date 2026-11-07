@@ -427,6 +427,7 @@ def provision_account(
             user.name = name
             user.role = "student"
             user.password_hash = provision_pwd_context.hash(data.password)
+            user.must_change_password = True
             db.commit()
             return {"message": "Student account provisioned", "user_id": user.user_id, "role": user.role}
 
@@ -454,13 +455,20 @@ def provision_account(
             if parent and user and parent.user_id != user.id:
                 raise HTTPException(status_code=409, detail="This student already has a different parent login")
             if not user:
-                user = User(user_id=expected_id, name=parent_name, password_hash=provision_pwd_context.hash(data.password), role="parent")
+                user = User(
+                    user_id=expected_id,
+                    name=parent_name,
+                    password_hash=provision_pwd_context.hash(data.password),
+                    role="parent",
+                    must_change_password=True,
+                )
                 db.add(user)
                 db.flush()
             else:
                 user.name = parent_name
                 user.password_hash = provision_pwd_context.hash(data.password)
                 user.role = "parent"
+                user.must_change_password = True
             if not parent:
                 parent = Parent(user_id=user.id, student_id=student.id, phone=None)
                 db.add(parent)
@@ -478,12 +486,19 @@ def provision_account(
             if user and user.role != "counsellor":
                 raise HTTPException(status_code=409, detail="User ID belongs to a different role")
             if not user:
-                user = User(user_id=supplied_id, name=name, password_hash=provision_pwd_context.hash(data.password), role="counsellor")
+                user = User(
+                    user_id=supplied_id,
+                    name=name,
+                    password_hash=provision_pwd_context.hash(data.password),
+                    role="counsellor",
+                    must_change_password=True,
+                )
                 db.add(user)
                 db.flush()
             else:
                 user.name = name
                 user.password_hash = provision_pwd_context.hash(data.password)
+                user.must_change_password = True
             profile = db.query(Counsellor).filter(Counsellor.user_id == user.id).first()
             if not profile:
                 profile = Counsellor(user_id=user.id, department="Internet of Things")
