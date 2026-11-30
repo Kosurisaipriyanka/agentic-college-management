@@ -225,7 +225,7 @@ async def preview_master_workbook(
             "sheets": schema_report,
             "summary": {
                 "students": {"in_workbook": len(student_keys), "already_in_database": len(matched_students), "not_in_database": len(new_students), "duplicate_ids": len(student_duplicates)},
-                "parents": {"in_workbook": len(parents_df), "parent_profiles_already_linked": len(existing_parent_student_ids), "missing_student_links": len(parent_links_missing)},
+                "parents": {"in_workbook": len(parents_df), "parent_profiles_already_linked": sum(existing_student_id_to_pk.get(_clean(v)) in existing_parent_student_ids for v in parents_df["student_id"]), "missing_student_links": len(parent_links_missing)},
                 "staff": {"in_workbook": len(staff_df), "login_usernames_already_in_database": sum(_clean(v) in existing_usernames for v in staff_df["login_username"])},
                 "counsellor_mappings": {"in_workbook": len(mapping_df), "already_assigned_students": sum(existing_student_id_to_pk.get(_clean(v)) in existing_assignments for v in mapping_df["student_id"]), "unresolved": len(mapping_unresolved), "duplicate_student_ids": len(mapping_duplicates)},
                 "subjects": {"in_workbook": len(course_keys), "already_in_database": len(matched_subjects), "not_in_database": len(new_subjects), "blank_subject_names": empty_subject_names, "duplicate_course_codes": len(course_duplicates)},
