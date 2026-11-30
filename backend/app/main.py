@@ -19,6 +19,7 @@ from app.routes.agent_workflow import router as agent_router
 from app.routes.credit_progress import router as credit_progress_router
 from app.routes.roster_import import router as roster_import_router
 from app.routes.counsellor_mapping_import import router as counsellor_mapping_import_router
+from app.routes.master_import_preview import router as master_import_preview_router
 import app.models
 
 # Create missing tables at startup. Existing tables are not dropped or migrated.
@@ -42,6 +43,7 @@ app.include_router(agent_router)
 app.include_router(credit_progress_router)
 app.include_router(roster_import_router)
 app.include_router(counsellor_mapping_import_router)
+app.include_router(master_import_preview_router)
 
 
 @app.get("/")
