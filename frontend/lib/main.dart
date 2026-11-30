@@ -138,55 +138,6 @@ class _LoginPageState extends State<LoginPage> {
   @override
   void dispose() { id.dispose(); password.dispose(); super.dispose(); }
 
-  Widget riskDetailsWidget() {
-    if (widget.role != 'hod') return const SizedBox.shrink();
-    final rawRisks = data?['risk_students'];
-    final risks = rawRisks is List
-        ? rawRisks.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList()
-        : <Map<String, dynamic>>[];
-    final rawSubjectRisks = data?['subject_risks'];
-    final subjectRisks = rawSubjectRisks is List
-        ? rawSubjectRisks.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList()
-        : <Map<String, dynamic>>[];
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      sectionHeading('Students needing attention', 'Students with verified attendance below 75%', Icons.warning_amber_rounded),
-      Card(child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: risks.isEmpty
-          ? const Text('No students are currently below 75% based on imported attendance.')
-          : Column(children: risks.map((s) {
-              final name = (s['name'] ?? 'Student').toString();
-              final id = (s['student_id'] ?? '').toString();
-              final pct = (s['attendance'] as num?)?.toDouble();
-              return ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const CircleAvatar(backgroundColor: Color(0xFFFCE7E7), child: Icon(Icons.warning_amber_rounded, color: Color(0xFFC62828))),
-                title: Text(name, style: const TextStyle(fontWeight: FontWeight.w700)),
-                subtitle: Text('${id.isEmpty ? 'Registration unavailable' : id} · Year ${s['year'] ?? '-'}'),
-                trailing: Text(pct == null ? '—' : '${pct.toStringAsFixed(1)}%', style: const TextStyle(color: Color(0xFFC62828), fontWeight: FontWeight.w800)),
-              );
-            }).toList()),
-      )),
-      if (subjectRisks.isNotEmpty) ...[
-        sectionHeading('Subject-level alerts', 'Subjects below 75% attendance', Icons.menu_book_outlined),
-        Card(child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Column(children: subjectRisks.map((s) {
-            final subject = (s['subject_name'] ?? s['subject_code'] ?? 'Subject').toString();
-            final pct = (s['attendance'] as num?)?.toDouble();
-            return ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.menu_book_outlined, color: Color(0xFFC62828)),
-              title: Text(subject, style: const TextStyle(fontWeight: FontWeight.w700)),
-              subtitle: Text('${s['student_id'] ?? ''} · Year ${s['year'] ?? '-'}'),
-              trailing: Text(pct == null ? '—' : '${pct.toStringAsFixed(1)}%', style: const TextStyle(color: Color(0xFFC62828), fontWeight: FontWeight.w800)),
-            );
-          }).toList()),
-        )),
-      ],
-    ]);
-  }
-
   @override
   Widget build(BuildContext context) => Scaffold(
     body: Container(
@@ -969,6 +920,56 @@ class _DashboardPageState extends State<DashboardPage> {
         style: TextStyle(fontSize: 11, color: Color(0xFF64748B), height: 1.35)),
     ]);
   }
+
+  Widget riskDetailsWidget() {
+    if (widget.role != 'hod') return const SizedBox.shrink();
+    final rawRisks = data?['risk_students'];
+    final risks = rawRisks is List
+        ? rawRisks.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList()
+        : <Map<String, dynamic>>[];
+    final rawSubjectRisks = data?['subject_risks'];
+    final subjectRisks = rawSubjectRisks is List
+        ? rawSubjectRisks.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList()
+        : <Map<String, dynamic>>[];
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      sectionHeading('Students needing attention', 'Students with verified attendance below 75%', Icons.warning_amber_rounded),
+      Card(child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: risks.isEmpty
+          ? const Text('No students are currently below 75% based on imported attendance.')
+          : Column(children: risks.map((s) {
+              final name = (s['name'] ?? 'Student').toString();
+              final id = (s['student_id'] ?? '').toString();
+              final pct = (s['attendance'] as num?)?.toDouble();
+              return ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const CircleAvatar(backgroundColor: Color(0xFFFCE7E7), child: Icon(Icons.warning_amber_rounded, color: Color(0xFFC62828))),
+                title: Text(name, style: const TextStyle(fontWeight: FontWeight.w700)),
+                subtitle: Text('${id.isEmpty ? 'Registration unavailable' : id} · Year ${s['year'] ?? '-'}'),
+                trailing: Text(pct == null ? '—' : '${pct.toStringAsFixed(1)}%', style: const TextStyle(color: Color(0xFFC62828), fontWeight: FontWeight.w800)),
+              );
+            }).toList()),
+      )),
+      if (subjectRisks.isNotEmpty) ...[
+        sectionHeading('Subject-level alerts', 'Subjects below 75% attendance', Icons.menu_book_outlined),
+        Card(child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(children: subjectRisks.map((s) {
+            final subject = (s['subject_name'] ?? s['subject_code'] ?? 'Subject').toString();
+            final pct = (s['attendance'] as num?)?.toDouble();
+            return ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.menu_book_outlined, color: Color(0xFFC62828)),
+              title: Text(subject, style: const TextStyle(fontWeight: FontWeight.w700)),
+              subtitle: Text('${s['student_id'] ?? ''} · Year ${s['year'] ?? '-'}'),
+              trailing: Text(pct == null ? '—' : '${pct.toStringAsFixed(1)}%', style: const TextStyle(color: Color(0xFFC62828), fontWeight: FontWeight.w800)),
+            );
+          }).toList()),
+        )),
+      ],
+    ]);
+  }
+
 
   @override
   Widget build(BuildContext context) => Scaffold(
