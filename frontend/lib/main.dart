@@ -10,6 +10,7 @@ import 'api_service.dart';
 import 'hod_tools.dart';
 import 'hod_attendance_management.dart';
 import 'agent_review.dart';
+import 'academic_dashboard.dart';
 
 void main() => runApp(const CollegeApp());
 
@@ -1066,6 +1067,7 @@ class _DashboardPageState extends State<DashboardPage> {
         ),
         const SizedBox(height: 6),
         hodOverview(),
+        AcademicDashboard(role: widget.role),
         if (widget.role == 'hod') const HodAttendanceManagement(),
         riskDetailsWidget(),
         if (data?['overall_attendance'] is num) Card(child: ListTile(
