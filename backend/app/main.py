@@ -15,6 +15,7 @@ from app.routes.academic_courses import router as academic_courses_router
 from app.routes.curriculum_mappings import router as curriculum_mappings_router
 from app.routes.student_specializations import router as student_specializations_router
 from app.routes.official_result_evidence import router as official_result_evidence_router
+from app.routes.academic_reconciliation import router as academic_reconciliation_router
 from app.routes.hod_academics import router as hod_academics_router
 from app.routes.hod_academic_history import router as hod_academic_history_router
 from app.routes.parent import router as parent_router
@@ -50,6 +51,7 @@ app.include_router(academic_courses_router)
 app.include_router(curriculum_mappings_router)
 app.include_router(student_specializations_router)
 app.include_router(official_result_evidence_router)
+app.include_router(academic_reconciliation_router)
 app.include_router(hod_academics_router)
 app.include_router(hod_academic_history_router)
 app.include_router(parent_router)
