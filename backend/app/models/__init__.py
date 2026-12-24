@@ -25,3 +25,4 @@ from app.models.academic_category_history import AcademicCategoryHistory
 from app.models.parent_student_link import ParentStudentLink
 from app.models.academic_import import AcademicImportBatch, AcademicImportRow
 from app.models.student_course_component import StudentCourseComponent
+from app.models.academic_audit_log import AcademicAuditLog

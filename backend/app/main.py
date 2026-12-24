@@ -11,6 +11,7 @@ from app.routes.auth import router as auth_router
 from app.routes.student import router as student_router
 from app.routes.academic import router as academic_router
 from app.routes.academic_import import router as academic_import_router
+from app.routes.academic_courses import router as academic_courses_router
 from app.routes.parent import router as parent_router
 from app.routes.counsellor import router as counsellor_router
 from app.routes.counsellor_attendance import router as counsellor_attendance_router
@@ -40,6 +41,7 @@ app.include_router(auth_router)
 app.include_router(student_router)
 app.include_router(academic_router)
 app.include_router(academic_import_router)
+app.include_router(academic_courses_router)
 app.include_router(parent_router)
 app.include_router(counsellor_router)
 app.include_router(counsellor_attendance_router)
