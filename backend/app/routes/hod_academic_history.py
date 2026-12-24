@@ -88,6 +88,38 @@ def create_detention(data:DetentionCreate,actor=Depends(require_role("hod"))):
     except Exception:db.rollback();raise
     finally:db.close()
 
+@router.post("/backlogs/{event_id}/clear")
+def clear_backlog(event_id:int,reason:str,actor=Depends(require_role("hod"))):
+    if len(reason.strip())<8:
+        raise HTTPException(status_code=422,detail="Provide a reason for clearing the backlog.")
+    db=SessionLocal()
+    try:
+        user=actor_user(db,actor)
+        row=db.query(BacklogHistory).filter(BacklogHistory.id==event_id).first()
+        if not row:
+            raise HTTPException(status_code=404,detail="Backlog record not found.")
+        student=db.query(Student).filter(Student.id==row.student_id).first()
+        if not student or student.department not in ("IoT","Internet of Things"):
+            raise HTTPException(status_code=404,detail="IoT student not found.")
+        if not row.is_verified:
+            raise HTTPException(status_code=409,detail="Verify the backlog record before clearing it.")
+        if row.status.upper()=="CLEARED" or row.cleared_at is not None:
+            return {"id":row.id,"status":"CLEARED","already_cleared":True}
+        from datetime import datetime
+        before={"status":row.status,"cleared_at":None}
+        row.status="CLEARED"
+        row.cleared_at=datetime.utcnow()
+        db.add(AcademicAuditLog(actor_user_id=user.id,action="CLEAR",entity_type="BACKLOG",entity_id=row.id,
+            reason=reason.strip(),before_json=json.dumps(before),after_json=json.dumps({"status":row.status,"cleared_at":row.cleared_at.isoformat()})))
+        db.commit()
+        return {"id":row.id,"status":"CLEARED","already_cleared":False}
+    except Exception:
+        db.rollback()
+        raise
+    finally:
+        db.close()
+
+
 @router.post("/{event_type}/{event_id}/verify")
 def verify_event(event_type:str,event_id:int,reason:str,actor=Depends(require_role("hod"))):
     if event_type.lower() not in ("backlog","detention"):
@@ -102,14 +134,18 @@ def verify_event(event_type:str,event_id:int,reason:str,actor=Depends(require_ro
         student=db.query(Student).filter(Student.id==row.student_id).first()
         if not student or student.department not in ("IoT","Internet of Things"):
             raise HTTPException(status_code=404,detail="IoT student not found.")
-        if row.is_verified:return {"id":row.id,"verified":True,"conversion_applied":False,"status":"ALREADY_VERIFIED"}
-        before={"verified":False,"status":row.status}
+        was_verified = row.is_verified
+        before={"verified":was_verified,"status":row.status}
+        # Re-run conversion for previously verified events too. This repairs
+        # records verified before category conversion was wired into this route.
         row.is_verified=True
         converted=apply_permanent_honors_conversion(db,student.id,kind,row.id,changed_by=user.id)
-        after={"verified":True,"status":row.status,"conversion_applied":converted}
-        db.add(AcademicAuditLog(actor_user_id=user.id,action="VERIFY",entity_type=kind,entity_id=row.id,
-            reason=reason.strip(),before_json=json.dumps(before),after_json=json.dumps(after)))
+        if not was_verified or converted:
+            after={"verified":True,"status":row.status,"conversion_applied":converted}
+            action = "VERIFY" if not was_verified else "RECONCILE_VERIFICATION"
+            db.add(AcademicAuditLog(actor_user_id=user.id,action=action,entity_type=kind,entity_id=row.id,
+                reason=reason.strip(),before_json=json.dumps(before),after_json=json.dumps(after)))
         db.commit()
-        return {"id":row.id,"verified":True,"conversion_applied":converted,"current_category":"REGULAR" if converted else None}
+        return {"id":row.id,"verified":True,"conversion_applied":converted,"status":"ALREADY_VERIFIED" if was_verified else "VERIFIED","current_category":"REGULAR" if converted else None}
     except Exception:db.rollback();raise
     finally:db.close()
