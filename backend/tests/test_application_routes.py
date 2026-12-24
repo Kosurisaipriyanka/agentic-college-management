@@ -17,6 +17,8 @@ def test_application_imports_and_exposes_core_routes():
     assert "/academics/me" in paths
     assert "/academics/students/{student_id}" in paths
     assert "/parent/children" in paths
+    assert "/hod/academics/imports/registrations/preview" in paths
+    assert "/hod/academics/imports/{batch_id}/approve" in paths
     assert "/agent/drafts/pending" in paths
     assert "/agent/drafts/{draft_id}/approve" in paths
     assert "/hod/import-students" in paths

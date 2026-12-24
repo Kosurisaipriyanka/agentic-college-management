@@ -9,6 +9,7 @@ from app.models.student import Student
 from app.models.academic_course import AcademicCourse
 from app.models.student_course_registration import StudentCourseRegistration
 from app.models.academic_import import AcademicImportBatch,AcademicImportRow
+from app.models.student_course_component import StudentCourseComponent
 
 MAX_BYTES=15*1024*1024
 REQUIRED={"student_id","course_code","academic_year","semester"}
@@ -52,8 +53,11 @@ def preview_registration_import(filename,raw,actor_user_id):
             if sid not in students: errors.append("Student ID is missing or not in roster.")
             if code not in courses: errors.append("Course code is missing or not in approved catalogue.")
             key=(sid,code,d["academic_year"],d["semester"])
-            if key in seen: errors.append("Duplicate student-course-period row in file.")
-            seen.add(key)
+            component=(d.get("component") or "").upper()
+            component_key=key+(component,)
+            if component_key in seen: errors.append("Duplicate student-course-period-component row in file.")
+            if key in seen and not component: errors.append("Repeated course rows require component values.")
+            seen.add(component_key)
             if not d["academic_year"] or not d["semester"]: errors.append("Academic year and semester required.")
             if d.get("applicable_credits"):
                 try:
@@ -96,23 +100,23 @@ def approve_registration_import(batch_id,actor_user_id):
         rows=db.query(AcademicImportRow).filter(AcademicImportRow.batch_id==batch.id).order_by(AcademicImportRow.source_row).all()
         if len(rows)!=batch.total_rows or any(r.status!="VALID" for r in rows):
             raise ValueError("Staged validation incomplete.")
+        grouped={}
         for row in rows:
             d=json.loads(row.normalized_data)
-            student=db.query(Student).filter(Student.student_id==d["student_id"]).first()
-            course=db.query(AcademicCourse).filter(AcademicCourse.course_code==d["course_code"],AcademicCourse.is_active.is_(True)).first()
-            if not student or not course: raise ValueError(f"Source row {row.source_row}: student/course changed since preview.")
-            exists=db.query(StudentCourseRegistration).filter(
-                StudentCourseRegistration.student_id==student.id,StudentCourseRegistration.course_id==course.id,
-                StudentCourseRegistration.academic_year==d["academic_year"],StudentCourseRegistration.semester==d["semester"]).first()
-            if exists: raise ValueError(f"Source row {row.source_row}: registration already exists; no import committed.")
-            db.add(StudentCourseRegistration(student_id=student.id,course_id=course.id,
-                course_code_snapshot=d["course_code"],course_title_snapshot=d.get("course_name") or course.course_name,
-                academic_year=d["academic_year"],semester=d["semester"],
-                course_category=d.get("course_category") or course.course_category,
-                specialization=d.get("specialization") or None,
-                applicable_credits=d.get("applicable_credits") or None,
-                registration_status=d.get("registration_status") or "REGISTERED",
-                registration_source=f"academic-import:{batch.id}:{row.source_sheet}:{row.source_row}"))
+            key=(d['student_id'],d['course_code'],d['academic_year'],d['semester'])
+            grouped.setdefault(key,[]).append((row,d))
+        for key,group in grouped.items():
+            row,d=group[0]
+            student=db.query(Student).filter(Student.student_id==d['student_id']).first()
+            course=db.query(AcademicCourse).filter(AcademicCourse.course_code==d['course_code'],AcademicCourse.is_active.is_(True)).first()
+            if not student or not course: raise ValueError(f'Source row {row.source_row}: student/course changed since preview.')
+            existing=db.query(StudentCourseRegistration).filter(StudentCourseRegistration.student_id==student.id,StudentCourseRegistration.course_id==course.id,StudentCourseRegistration.academic_year==d['academic_year'],StudentCourseRegistration.semester==d['semester']).first()
+            if existing: raise ValueError(f'Source row {row.source_row}: registration already exists; no import committed.')
+            registration=StudentCourseRegistration(student_id=student.id,course_id=course.id,course_code_snapshot=d['course_code'],course_title_snapshot=d.get('course_name') or course.course_name,academic_year=d['academic_year'],semester=d['semester'],course_category=d.get('course_category') or course.course_category,specialization=d.get('specialization') or None,applicable_credits=d.get('applicable_credits') or None,registration_status=d.get('registration_status') or 'REGISTERED',registration_source='academic-import:'+str(batch.id))
+            db.add(registration); db.flush()
+            for source_row,source_data in group:
+                component=(source_data.get('component') or '').upper()
+                if component: db.add(StudentCourseComponent(registration_id=registration.id,component=component,source_file=batch.source_filename,source_sheet=source_row.source_sheet,source_row=source_row.source_row))
         batch.status="APPROVED"; batch.approved_by=approver.id if approver else None
         batch.approved_at=datetime.utcnow(); db.commit()
         return {"batch_id":batch.id,"status":batch.status,"imported_rows":batch.total_rows}
