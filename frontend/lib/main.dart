@@ -896,7 +896,7 @@ class _DashboardPageState extends State<DashboardPage> {
       Row(children: [
         metric('Total students', total.toString(), Icons.groups_2_outlined, const Color(0xFF2457C5)),
         const SizedBox(width: 10),
-        metric('Below 75%', alertCount.toString(), Icons.warning_amber_rounded, const Color(0xFFC62828)),
+        metric('Risk students (<85% in any subject)', alertCount.toString(), Icons.warning_amber_rounded, const Color(0xFFC62828)),
       ]),
       const SizedBox(height: 14),
       const Text('Students by year', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Color(0xFF172B4D))),
@@ -933,11 +933,11 @@ class _DashboardPageState extends State<DashboardPage> {
         ? rawSubjectRisks.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList()
         : <Map<String, dynamic>>[];
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      sectionHeading('Students needing attention', 'Students with verified attendance below 75%', Icons.warning_amber_rounded),
+      sectionHeading('Students needing attention', 'Students with at least one verified subject below 85%', Icons.warning_amber_rounded),
       Card(child: Padding(
         padding: const EdgeInsets.all(12),
         child: risks.isEmpty
-          ? const Text('No students are currently below 75% based on imported attendance.')
+          ? const Text('No students currently have a subject below 85% based on imported attendance.')
           : Column(children: risks.map((s) {
               final name = (s['name'] ?? 'Student').toString();
               final id = (s['student_id'] ?? '').toString();
@@ -952,7 +952,7 @@ class _DashboardPageState extends State<DashboardPage> {
             }).toList()),
       )),
       if (subjectRisks.isNotEmpty) ...[
-        sectionHeading('Subject-level alerts', 'Subjects below 75% attendance', Icons.menu_book_outlined),
+        sectionHeading('Subject-level alerts', 'Subjects below 85% attendance', Icons.menu_book_outlined),
         Card(child: Padding(
           padding: const EdgeInsets.all(12),
           child: Column(children: subjectRisks.map((s) {
@@ -1090,7 +1090,7 @@ class _DashboardPageState extends State<DashboardPage> {
         voiceMessagesWidget(),
         imageInboxWidget(),
         const SizedBox(height: 12),
-        const Text('GOOD ≥85%  ·  NEEDS ATTENTION 75–84.99%  ·  ALERT <75%',
+        const Text('GOOD >85%  ·  MODERATE 75–85%  ·  ALERT <75%',
           textAlign: TextAlign.center, style: TextStyle(fontSize: 11, color: Color(0xFF64748B), fontWeight: FontWeight.w600))
       ])));
 }

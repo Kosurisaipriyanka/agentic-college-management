@@ -150,7 +150,7 @@ def hod_dashboard(
                 "credits": credit_payload(credit_record)
             })
 
-            if student_status == "ALERT":
+            if has_subject_below_threshold(attendance_records, threshold=85):
                 risk_students.append({
                     "student_id": student.student_id,
                     "name": student_user.name if student_user else None,
@@ -160,7 +160,7 @@ def hod_dashboard(
                 })
 
             for record in attendance_records:
-                if record.percentage is not None and record.percentage < 75:
+                if record.percentage is not None and (record.classes_conducted or 0) > 0 and record.percentage < 85:
                     subject = db.query(Subject).filter(
                         Subject.id == record.subject_id
                     ).first()
@@ -171,7 +171,7 @@ def hod_dashboard(
                         "subject_code": subject.code if subject else None,
                         "subject_name": subject.name if subject else None,
                         "attendance": round(record.percentage, 2),
-                        "status": "ALERT"
+                        "status": get_status(record.percentage)
                     })
 
         return {
@@ -306,7 +306,7 @@ def get_academic_risk(
             has_attendance = any(
                 (record.classes_conducted or 0) > 0 for record in records
             )
-            if has_attendance and overall < 75:
+            if has_subject_below_threshold(records, threshold=75):
                 risk_students.append({
                     "student_id": student.student_id,
                     "name": user.name if user else None,
