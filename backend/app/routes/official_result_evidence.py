@@ -148,7 +148,10 @@ async def import_official_results(file: UploadFile = File(...), reason: str = ""
         if errors:
             raise HTTPException(status_code=409, detail={"message": "No result rows imported; resolve all errors first.",
                                                         "invalid_rows": len(errors), "errors": errors[:100]})
-        created, skipped = 0, 0
+        # Re-imports are idempotent only when the existing official evidence is identical.
+        # Conflicting result cells must be reviewed; never silently keep stale evidence.
+        conflicts = []
+        skipped = 0
         for row in rows:
             student = students[row["student_id"]]
             exists = db.query(OfficialResultEvidence).filter(
@@ -157,7 +160,32 @@ async def import_official_results(file: UploadFile = File(...), reason: str = ""
                 OfficialResultEvidence.semester == row["semester"],
                 OfficialResultEvidence.course_code == row["course_code"]).first()
             if exists:
-                skipped += 1
+                same = (
+                    exists.raw_result_cell == row["raw_result_cell"]
+                    and exists.parsed_grade == row["parsed_grade"]
+                    and exists.parsed_earned_credits == row["parsed_earned_credits"]
+                    and exists.raw_course_classification == row["raw_course_classification"]
+                    and exists.attempt_credits == row["attempt_credits"]
+                    and exists.obtained_credits_total == row["obtained_credits_total"]
+                )
+                if same:
+                    skipped += 1
+                else:
+                    conflicts.append({"source_row": row["source_row"], "student_id": row["student_id"],
+                        "course_code": row["course_code"], "academic_year": row["academic_year"],
+                        "semester": row["semester"], "error": "Existing official result evidence differs from this source row. HOD review is required."})
+        if conflicts:
+            raise HTTPException(status_code=409, detail={"message": "No result rows imported; conflicting existing evidence must be reviewed.",
+                "conflicting_rows": len(conflicts), "conflicts": conflicts[:100]})
+        created = 0
+        for row in rows:
+            student = students[row["student_id"]]
+            exists = db.query(OfficialResultEvidence).filter(
+                OfficialResultEvidence.student_id == student.id,
+                OfficialResultEvidence.academic_year == row["academic_year"],
+                OfficialResultEvidence.semester == row["semester"],
+                OfficialResultEvidence.course_code == row["course_code"]).first()
+            if exists:
                 continue
             record = OfficialResultEvidence(
                 student_id=student.id, academic_year=row["academic_year"],
