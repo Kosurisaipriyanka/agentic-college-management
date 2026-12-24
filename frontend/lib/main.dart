@@ -12,6 +12,7 @@ import 'hod_attendance_management.dart';
 import 'agent_review.dart';
 import 'academic_dashboard.dart';
 import 'academic_import_panel.dart';
+import 'src_registration_import_panel.dart';
 import 'academic_course_catalogue.dart';
 import 'hod_academic_overview.dart';
 
@@ -1090,6 +1091,7 @@ class _DashboardPageState extends State<DashboardPage> {
         if (widget.role == 'hod') const HodTools(),
         if (widget.role == 'hod') const AcademicImportPanel(),
         if (widget.role == 'hod') const AcademicImportPanel(importType: 'marks'),
+        if (widget.role == 'hod') const SrcRegistrationImportPanel(),
         if (widget.role == 'hod') const AcademicCourseCataloguePanel(),
         if (widget.role == 'hod') const HodAcademicOverview(),
         if (widget.role == 'hod' || widget.role == 'counsellor') sectionHeading('Parent communication', 'Share images and updates securely', Icons.forum_outlined),
