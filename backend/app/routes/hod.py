@@ -26,12 +26,43 @@ router = APIRouter(
 
 
 def get_status(percentage: float):
-    if percentage >= 85:
-        return "GOOD"
-    elif percentage >= 75:
-        return "NEEDS ATTENTION"
-    else:
+    """Return the exact subject-level attendance category."""
+    if percentage < 75:
         return "ALERT"
+    if percentage <= 85:
+        return "MODERATE"
+    return "GOOD"
+
+
+def classify_student_attendance(records):
+    """Classify a student from all recorded subject percentages.
+
+    Records with no conducted classes do not count as attendance data.
+    The returned category is mutually exclusive and never treats missing
+    attendance as GOOD.
+    """
+    percentages = [
+        float(record.percentage)
+        for record in records
+        if (record.classes_conducted or 0) > 0 and record.percentage is not None
+    ]
+    if not percentages:
+        return "NO DATA"
+    if any(value < 75 for value in percentages):
+        return "ALERT"
+    if any(value <= 85 for value in percentages):
+        return "MODERATE"
+    return "GOOD"
+
+
+def has_subject_below_threshold(records, threshold=85):
+    """Whether at least one subject is below the given percentage threshold."""
+    return any(
+        record.percentage is not None
+        and (record.classes_conducted or 0) > 0
+        and float(record.percentage) < threshold
+        for record in records
+    )
 
 
 def get_iot_students(db):
@@ -108,25 +139,24 @@ def hod_dashboard(
             has_attendance = any(
                 (record.classes_conducted or 0) > 0 for record in attendance_records
             )
+            student_status = classify_student_attendance(attendance_records)
             student_summary.append({
                 "student_id": student.student_id,
                 "name": student_user.name if student_user else None,
                 "year": student.year,
                 "overall_attendance": round(overall, 2) if has_attendance else None,
+                "attendance_status": student_status,
                 "attendance_subjects": len(attendance_records),
                 "credits": credit_payload(credit_record)
             })
 
-            has_attendance = any(
-                (record.classes_conducted or 0) > 0 for record in attendance_records
-            )
-            if has_attendance and overall < 75:
+            if student_status == "ALERT":
                 risk_students.append({
                     "student_id": student.student_id,
                     "name": student_user.name if student_user else None,
                     "year": student.year,
-                    "attendance": round(overall, 2),
-                    "status": "ALERT"
+                    "attendance": round(overall, 2) if has_attendance else None,
+                    "status": student_status
                 })
 
             for record in attendance_records:
@@ -150,6 +180,12 @@ def hod_dashboard(
             "total_students": len(students),
             "year_summary": year_summary,
             "students": student_summary,
+            "attendance_classification": {
+                "alert_students": sum(1 for item in student_summary if item["attendance_status"] == "ALERT"),
+                "moderate_students": sum(1 for item in student_summary if item["attendance_status"] == "MODERATE"),
+                "good_students": sum(1 for item in student_summary if item["attendance_status"] == "GOOD"),
+                "no_data_students": sum(1 for item in student_summary if item["attendance_status"] == "NO DATA")
+            },
             "risk_students": risk_students,
             "subject_risks": subject_risks
         }
@@ -222,24 +258,26 @@ def get_risk_students(
                 Attendance.student_id == student.id
             ).all()
 
-            overall = calculate_overall_attendance(
-                attendance_records
-            )
+            overall = calculate_overall_attendance(attendance_records)
 
-            has_attendance = any(
-                (record.classes_conducted or 0) > 0 for record in attendance_records
-            )
-            if has_attendance and overall < 85:
+            if has_subject_below_threshold(attendance_records, threshold=85):
                 user = db.query(User).filter(
                     User.id == student.user_id
                 ).first()
 
+                risk_subjects = [
+                    record for record in attendance_records
+                    if record.percentage is not None
+                    and (record.classes_conducted or 0) > 0
+                    and float(record.percentage) < 85
+                ]
                 risk_students.append({
                     "student_id": student.student_id,
                     "name": user.name if user else None,
                     "year": student.year,
                     "attendance": round(overall, 2),
-                    "status": get_status(overall)
+                    "status": classify_student_attendance(attendance_records),
+                    "risk_subject_count": len(risk_subjects)
                 })
 
         return {

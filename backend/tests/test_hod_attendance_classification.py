@@ -1,0 +1,44 @@
+from types import SimpleNamespace
+
+from app.routes.hod import (
+    classify_student_attendance,
+    get_status,
+    has_subject_below_threshold,
+)
+
+
+def record(percentage, conducted=10):
+    return SimpleNamespace(
+        percentage=percentage,
+        classes_conducted=conducted,
+    )
+
+
+def test_subject_status_boundaries_are_exact():
+    assert get_status(74.99) == "ALERT"
+    assert get_status(75) == "MODERATE"
+    assert get_status(85) == "MODERATE"
+    assert get_status(85.01) == "GOOD"
+
+
+def test_student_classification_uses_worst_subject_and_is_mutually_exclusive():
+    assert classify_student_attendance([record(90), record(74.99)]) == "ALERT"
+    assert classify_student_attendance([record(90), record(75)]) == "MODERATE"
+    assert classify_student_attendance([record(85)]) == "MODERATE"
+    assert classify_student_attendance([record(85.01), record(92)]) == "GOOD"
+
+
+def test_missing_or_zero_conducted_records_are_no_data():
+    assert classify_student_attendance([]) == "NO DATA"
+    assert classify_student_attendance([record(95, conducted=0)]) == "NO DATA"
+
+
+def test_risk_is_based_on_any_subject_below_85_not_overall_average():
+    records = [record(100), record(80)]
+    assert has_subject_below_threshold(records, threshold=85)
+    assert not has_subject_below_threshold([record(85), record(92)], threshold=85)
+
+
+def test_risk_threshold_does_not_round_before_comparison():
+    assert has_subject_below_threshold([record(84.999)], threshold=85)
+    assert not has_subject_below_threshold([record(85.0)], threshold=85)
