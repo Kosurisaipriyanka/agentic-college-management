@@ -8,6 +8,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:audioplayers/audioplayers.dart';
 import 'api_service.dart';
 import 'hod_tools.dart';
+import 'hod_attendance_management.dart';
 import 'agent_review.dart';
 
 void main() => runApp(const CollegeApp());
@@ -1065,6 +1066,7 @@ class _DashboardPageState extends State<DashboardPage> {
         ),
         const SizedBox(height: 6),
         hodOverview(),
+        if (widget.role == 'hod') const HodAttendanceManagement(),
         riskDetailsWidget(),
         if (data?['overall_attendance'] is num) Card(child: ListTile(
           leading: const Icon(Icons.fact_check, color: Color(0xFF2457C5)),
