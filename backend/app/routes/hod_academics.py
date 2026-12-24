@@ -40,10 +40,24 @@ def academic_dashboard(
             term="%"+search.strip()+"%"
             q=q.outerjoin(User,User.id==Student.user_id).filter(or_(Student.student_id.ilike(term),User.name.ilike(term)))
         total=q.count()
+        # Filter choices must describe the complete filtered cohort, not only
+        # the current pagination page, otherwise options disappear on page 2+.
+        cohort_ids=q.with_entities(Student.id).distinct().subquery()
+        categories={value for (value,) in db.query(AcademicProfile.current_academic_category)
+            .filter(AcademicProfile.student_id.in_(cohort_ids),
+                AcademicProfile.current_academic_category.isnot(None)).distinct().all()}
+        specializations={value for (value,) in db.query(AcademicProfile.specialization)
+            .filter(AcademicProfile.student_id.in_(cohort_ids),
+                AcademicProfile.specialization.isnot(None)).distinct().all()}
+        filter_years={value for (value,) in db.query(StudentCourseRegistration.academic_year)
+            .filter(StudentCourseRegistration.student_id.in_(cohort_ids),
+                StudentCourseRegistration.academic_year.isnot(None)).distinct().all()}
+        filter_semesters={value for (value,) in db.query(StudentCourseRegistration.semester)
+            .filter(StudentCourseRegistration.student_id.in_(cohort_ids),
+                StudentCourseRegistration.semester.isnot(None)).distinct().all()}
         students=q.order_by(Student.student_id).offset((page-1)*page_size).limit(page_size).all()
         student_rows=[]
         totals={"registered_students":total,"registrations":0,"marks_recorded":0,"active_backlogs":0,"verified_detentions":0}
-        filter_years=set();filter_semesters=set();categories=set();specializations=set()
         for student in students:
             profile=db.query(AcademicProfile).filter(AcademicProfile.student_id==student.id).first()
             regq=db.query(StudentCourseRegistration,AcademicCourse).join(
@@ -65,7 +79,6 @@ def academic_dashboard(
                     "marks":[{"assessment":m.assessment_name,"obtained":m.marks_obtained,
                         "maximum":m.maximum_marks,"grade":m.grade,"result":m.result} for m in marks]
                 })
-                filter_years.add(reg.academic_year);filter_semesters.add(reg.semester)
             backlog_count=db.query(BacklogHistory).filter(BacklogHistory.student_id==student.id,
                 BacklogHistory.status=="ACTIVE").count()
             detention_count=db.query(DetentionHistory).filter(DetentionHistory.student_id==student.id,
@@ -86,9 +99,6 @@ def academic_dashboard(
             })
             totals["registrations"]+=len(course_rows);totals["marks_recorded"]+=marks_count
             totals["active_backlogs"]+=backlog_count;totals["verified_detentions"]+=detention_count
-            if profile:
-                if profile.current_academic_category:categories.add(profile.current_academic_category)
-                if profile.specialization:specializations.add(profile.specialization)
         return {"filters":{"academic_year":academic_year,"semester":semester,"category":category,
                 "specialization":specialization,"search":search,
                 "available_academic_years":sorted(filter_years),"available_semesters":sorted(filter_semesters),
