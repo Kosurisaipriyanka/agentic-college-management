@@ -117,7 +117,8 @@ def approve_registration_import(batch_id,actor_user_id):
             db.add(registration); db.flush()
             for source_row,source_data in group:
                 component=(source_data.get('component') or '').upper()
-                if component: db.add(StudentCourseComponent(registration_id=registration.id,component=component,source_file=batch.source_filename,source_sheet=source_row.source_sheet,source_row=source_row.source_row))
+                if component: db.add(StudentCourseComponent(registration_id=registration.id,component=component,source_file=batch.source_filename,source_sheet=source_row.source_sheet,source_row=source_row.source_row,
+                    source_data=json.dumps(payload["source"], ensure_ascii=False)))
         batch.status="APPROVED"; batch.approved_by=approver.id if approver else None
         batch.approved_at=datetime.utcnow(); db.commit()
         return {"batch_id":batch.id,"status":batch.status,"imported_rows":batch.total_rows}
