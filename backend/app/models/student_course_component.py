@@ -1,4 +1,4 @@
-from sqlalchemy import Column,Integer,String,ForeignKey
+from sqlalchemy import Column,Integer,String,ForeignKey,Text
 from app.database import Base
 
 class StudentCourseComponent(Base):
@@ -9,3 +9,4 @@ class StudentCourseComponent(Base):
     source_file=Column(String,nullable=True)
     source_sheet=Column(String,nullable=True)
     source_row=Column(Integer,nullable=True)
+    source_data=Column(Text,nullable=True)

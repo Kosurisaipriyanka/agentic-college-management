@@ -226,16 +226,16 @@ def approve_marks_import(batch_id,actor_user_id):
     finally: db.close()
 
 
-SRC_REQUIRED = {"university_id", "coursecode", "ltps", "academic_year", "semester"}
+SRC_REQUIRED = {"university_id", "coursecode", "ltps", "academicyear", "semester"}
 SRC_ALIASES = {
     "university_id": "student_id", "coursecode": "course_code",
     "coursedesc": "course_name", "ltps": "component",
-    "academic_year": "academic_year", "semester": "semester",
+    "academicyear": "academic_year", "semester": "semester",
     "bucket": "course_category", "group": "source_group",
     "course_nature": "course_nature", "study_year": "study_year",
     "section": "section", "offered_to": "offered_to",
     "offered_by": "offered_by", "profileid": "profile_id",
-    "courseref_id": "course_ref_id", "registerdate": "register_date",
+    "course_ref_id": "course_ref_id", "registerdate": "register_date",
     "name": "student_name",
 }
 
