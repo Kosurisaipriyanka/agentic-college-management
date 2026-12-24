@@ -11,6 +11,8 @@ def test_application_imports_and_exposes_core_routes():
     assert "/auth/login" in paths
     assert "/student/dashboard" in paths
     assert "/parent/dashboard" in paths
+    parent_dashboard = app.openapi()["paths"]["/parent/dashboard"]["get"]
+    assert any(parameter["name"] == "student_id" and parameter["in"] == "query" for parameter in parent_dashboard["parameters"])
     assert "/counsellor/dashboard" in paths
     assert "/hod/dashboard" in paths
     assert "/credits/{registration_number}" in paths
