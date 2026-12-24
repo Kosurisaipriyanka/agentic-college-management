@@ -22,6 +22,7 @@ from app.routes.credit_progress import router as credit_progress_router
 from app.routes.roster_import import router as roster_import_router
 from app.routes.counsellor_mapping_import import router as counsellor_mapping_import_router
 from app.routes.master_import_preview import router as master_import_preview_router
+from app.services import academic_category_service
 import app.models
 
 # Create missing tables at startup. Existing tables are not dropped or migrated.

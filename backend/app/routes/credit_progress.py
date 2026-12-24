@@ -12,12 +12,12 @@ from app.models.student_counsellor_assignment import StudentCounsellorAssignment
 from app.utils.auth_utils import get_current_user, require_role
 
 router = APIRouter(prefix="/credits", tags=["Degree Credit Progress"])
-REQUIRED_CREDITS = {"REGULAR": 165, "HONORS": 185}
+REQUIRED_CREDITS = {"REGULAR": 165, "HONORS": 190}
 
 
 class CreditProgressUpdate(BaseModel):
     program_type: Literal["REGULAR", "HONORS"]
-    completed_credits: int = Field(ge=0, le=185)
+    completed_credits: int = Field(ge=0, le=190)
 
 
 def credit_payload(record):
