@@ -59,6 +59,8 @@ def history(student_id:str,actor=Depends(require_role("hod"))):
 
 @router.post("/backlogs")
 def create_backlog(data:BacklogCreate,actor=Depends(require_role("hod"))):
+    if data.status.strip().upper() != "ACTIVE":
+        raise HTTPException(status_code=422,detail="New backlog records must start as ACTIVE. Use the audited clear action to mark them CLEARED.")
     db=SessionLocal()
     try:
         student=get_iot_student(db,data.student_id);user=actor_user(db,actor)
@@ -75,6 +77,8 @@ def create_backlog(data:BacklogCreate,actor=Depends(require_role("hod"))):
 
 @router.post("/detentions")
 def create_detention(data:DetentionCreate,actor=Depends(require_role("hod"))):
+    if data.status.strip().upper() != "RECORDED":
+        raise HTTPException(status_code=422,detail="New detention records must start as RECORDED.")
     db=SessionLocal()
     try:
         student=get_iot_student(db,data.student_id);user=actor_user(db,actor)
