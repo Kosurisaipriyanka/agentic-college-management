@@ -1,20 +1,25 @@
 # Agentic College Management System
 
-FastAPI backend for student, parent, counsellor and HOD attendance workflows.
+FastAPI backend for student, parent, counsellor and HOD attendance and academic-record workflows.
 
 ## Included
 - JWT-based login and role checks
 - Attendance dashboards and CSV/XLSX attendance sync
 - Parent/counsellor text and voice messaging, counselling notes, and secure HOD/counsellor-to-parent image messages
 - HOD attendance risk summaries, import history, and counsellor assignment management
-- Degree-credit progress with explicit pending verification and HOD updates
+- Degree-credit progress with explicit pending verification and HOD updates (Regular 165 / Honors 190 per the current master specification)
+- Academic profile, course catalogue, student registrations, assessment marks, backlog/detention history, and permanent academic-category history models
+- Role-scoped read-only academic record API for students, parents, assigned counsellors, and HOD
+- Parent-child link table and linked-child listing endpoint; legacy single-child mapping remains supported
 - Human-in-the-loop attendance agent: verified database facts, deterministic risk rules, conditional lightweight local Ollama wording, and staff review
 
 ## Attendance import file format
 The HOD attendance upload requires these columns: `student_uni_id`, `coursecode`, and `attendance_percentage`. To calculate weighted overall attendance correctly, include at least one complete matching class-count pair from the ERP export: `l_actual_conducted` with `l_attended`, `t_actual_conducted` with `t_attended`, `p_actual_conducted` with `p_attended`, or `s_actual_conducted` with `s_attended`. If a count column is present, its matching column must also be present. Upload one course file at a time and review skipped-row errors.
 
-## Intentionally excluded
-Marks/grades, backlog records or predictions, course-registration data/features, faculty-management details, and faculty-course mapping.
+## Academic module implementation status
+The academic data layer and read-only record API are an initial foundation. Full academic-data imports, curriculum and course management, marks entry/review workflows, HOD change approvals, reports, and complete role-specific screens remain in progress. No illustrative marks, grades, CGPA, registrations, or backlog values are generated.
+
+Faculty-management details and faculty-course mapping are not included in the current scope.
 
 ## Run locally (Windows PowerShell)
 1. Install Python 3.11 or newer.
