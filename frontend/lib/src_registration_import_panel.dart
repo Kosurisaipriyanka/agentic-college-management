@@ -16,11 +16,11 @@ class _SrcRegistrationImportPanelState extends State<SrcRegistrationImportPanel>
 
   Future<void> chooseFile() async {
     final picked = await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: ['xlsx']);
-    if (picked.isEmpty || picked.first.path == null) return;
+    if (picked == null || picked.files.isEmpty || picked.files.first.path == null) return;
     setState(() { busy = true; error = ''; preview = null; });
     try {
       final result = await ApiService.instance.uploadRoster(
-        '/hod/academics/imports/src-registrations/preview', File(picked.first.path!));
+        '/hod/academics/imports/src-registrations/preview', File(picked.files.first.path!));
       if (mounted) setState(() => preview = result);
     } catch (e) {
       if (mounted) setState(() => error = e.toString().replaceFirst('Exception: ', ''));
