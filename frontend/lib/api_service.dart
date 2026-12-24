@@ -27,7 +27,8 @@ class ApiService {
   Future<Map<String, dynamic>> getJson(String path) async {
     _token ??= await storage.read(key: 'access_token');
     if (_token == null) throw Exception('Please sign in.');
-    final response = await http.get(Uri.parse(baseUrl + path), headers: {'Authorization': 'Bearer ' + _token!});
+    final uri = Uri.parse(baseUrl + path);
+    final response = await http.get(uri, headers: {'Authorization': 'Bearer ' + _token!});
     return _decode(response);
   }
 

@@ -436,6 +436,8 @@ class DashboardPage extends StatefulWidget {
 }
 class _DashboardPageState extends State<DashboardPage> {
   Map<String, dynamic>? data;
+  List<Map<String, dynamic>> parentChildren = [];
+  String? selectedChildId;
   bool loading = true;
   String error = '';
   final studentId = TextEditingController();
@@ -471,9 +473,59 @@ class _DashboardPageState extends State<DashboardPage> {
   void dispose() { studentId.dispose(); parentId.dispose(); caption.dispose(); messageReceiver.dispose(); messageText.dispose(); recorder.dispose(); player.dispose(); super.dispose(); }
   Future<void> load() async {
     setState(() { loading = true; error = ''; });
-    try { final d = await ApiService.instance.getJson(endpoint); if (mounted) setState(() => data = d); }
-    catch (e) { if (mounted) setState(() => error = e.toString().replaceFirst('Exception: ', '')); }
-    finally { if (mounted) setState(() => loading = false); }
+    try {
+      if (widget.role == 'parent') {
+        final childrenResponse = await ApiService.instance.getJson('/parent/children');
+        final rows = (childrenResponse['children'] as List? ?? []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+        if (rows.isNotEmpty) {
+          parentChildren = rows;
+          selectedChildId ??= (rows.firstWhere((e) => e['is_primary'] == true, orElse: () => rows.first)['student_id']).toString();
+        }
+      }
+      final path = widget.role == 'parent' && selectedChildId != null
+          ? '/parent/dashboard?student_id=${Uri.encodeQueryComponent(selectedChildId!)}'
+          : endpoint;
+      final d = await ApiService.instance.getJson(path);
+      if (mounted) setState(() => data = d);
+    } catch (e) {
+      if (mounted) setState(() => error = e.toString().replaceFirst('Exception: ', ''));
+    } finally {
+      if (mounted) setState(() => loading = false);
+    }
+  }
+
+  Future<void> selectParentChild(String? value) async {
+    if (value == null || value == selectedChildId) return;
+    setState(() { selectedChildId = value; loading = true; error = ''; });
+    try {
+      final d = await ApiService.instance.getJson('/parent/dashboard?student_id=${Uri.encodeQueryComponent(value)}');
+      if (mounted) setState(() => data = d);
+    } catch (e) {
+      if (mounted) setState(() => error = e.toString().replaceFirst('Exception: ', ''));
+    } finally {
+      if (mounted) setState(() => loading = false);
+    }
+  }
+
+  Widget parentChildSelector() {
+    if (widget.role != 'parent' || parentChildren.length < 2) return const SizedBox.shrink();
+    return Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text('Select child', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+        const SizedBox(height: 8),
+        DropdownButtonFormField<String>(
+          value: selectedChildId,
+          isExpanded: true,
+          decoration: const InputDecoration(labelText: 'Child account'),
+          items: parentChildren.map((child) => DropdownMenuItem<String>(
+            value: child['student_id'].toString(),
+            child: Text('${child['name']} · ${child['student_id']}', overflow: TextOverflow.ellipsis),
+          )).toList(),
+          onChanged: loading ? null : selectParentChild,
+        ),
+      ],
+    )));
   }
   Future<void> logout() async {
     await ApiService.instance.logout();
@@ -1071,6 +1123,7 @@ class _DashboardPageState extends State<DashboardPage> {
         ),
         const SizedBox(height: 6),
         hodOverview(),
+        parentChildSelector(),
         AcademicDashboard(role: widget.role),
         if (widget.role == 'hod') const HodAttendanceManagement(),
         riskDetailsWidget(),

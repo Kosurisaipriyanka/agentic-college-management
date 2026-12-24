@@ -44,6 +44,7 @@ def parent_children(current_user=Depends(require_role("parent"))):
         ).order_by(Student.student_id).all()
         return {"children": [{
             "student_id": student.student_id, "name": student_user.name,
+            "is_primary": student.id == parent.student_id,
             "department": student.department, "year": student.year
         } for student, student_user in rows]}
     finally:
