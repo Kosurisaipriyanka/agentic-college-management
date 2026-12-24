@@ -136,6 +136,15 @@ async def import_completed_courses(file: UploadFile = File(...), reason: str = "
                 StudentSpecializationCompletion.course_code == d["Course Code"],
                 StudentSpecializationCompletion.curriculum_version == "Y23").first()
             if existing:
+                same = (existing.specialization == d["Specialization"] and
+                        existing.course_category == d["Course Category"].upper() and
+                        existing.course_type == d["Course Type"].upper() and
+                        existing.course_name == d["Course Name"] and
+                        existing.grade == (d["Grade"] or None) and
+                        existing.earned_credits == d["Earned Credits"] and
+                        existing.category_evidence == d["Category Evidence"])
+                if not same:
+                    raise HTTPException(status_code=409, detail={"message": "Conflicting existing completed-course evidence; no records imported.", "student_id": d["Student ID"], "course_code": d["Course Code"]})
                 skipped += 1
                 continue
             record = StudentSpecializationCompletion(
