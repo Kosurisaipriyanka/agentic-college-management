@@ -13,6 +13,7 @@ from app.routes.academic import router as academic_router
 from app.routes.academic_import import router as academic_import_router
 from app.routes.academic_courses import router as academic_courses_router
 from app.routes.hod_academics import router as hod_academics_router
+from app.routes.hod_academic_history import router as hod_academic_history_router
 from app.routes.parent import router as parent_router
 from app.routes.counsellor import router as counsellor_router
 from app.routes.counsellor_attendance import router as counsellor_attendance_router
@@ -44,6 +45,7 @@ app.include_router(academic_router)
 app.include_router(academic_import_router)
 app.include_router(academic_courses_router)
 app.include_router(hod_academics_router)
+app.include_router(hod_academic_history_router)
 app.include_router(parent_router)
 app.include_router(counsellor_router)
 app.include_router(counsellor_attendance_router)
