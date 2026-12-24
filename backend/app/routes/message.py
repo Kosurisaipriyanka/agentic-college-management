@@ -10,6 +10,7 @@ from app.database import SessionLocal
 from app.models.user import User
 from app.models.message import Message
 from app.models.parent import Parent
+from app.models.parent_student_link import ParentStudentLink
 from app.models.student import Student
 from app.models.counsellor import Counsellor
 from app.models.student_counsellor_assignment import StudentCounsellorAssignment
@@ -71,19 +72,23 @@ def can_communicate(db, user1: User, user2: User) -> bool:
     if not parent_profile or not counsellor_profile:
         return False
 
-    student = db.query(Student).filter(
-        Student.id == parent_profile.student_id
-    ).first()
-
-    if not student:
+    linked_student_ids = {parent_profile.student_id}
+    linked_student_ids.update(
+        row.student_id for row in db.query(ParentStudentLink).filter(
+            ParentStudentLink.parent_id == parent_profile.id
+        ).all()
+    )
+    students = db.query(Student).filter(Student.id.in_(linked_student_ids)).all()
+    eligible_student_ids = [
+        student.id for student in students
+        if normalize_department(student.department) == normalize_department(counsellor_profile.department)
+    ]
+    if not eligible_student_ids:
         return False
 
-    if normalize_department(student.department) != normalize_department(counsellor_profile.department):
-        return False
-
-    # A parent can communicate only with the counsellor assigned to their child.
+    # Communication is allowed when this counsellor is assigned to at least one linked child.
     assignment = db.query(StudentCounsellorAssignment).filter(
-        StudentCounsellorAssignment.student_id == student.id,
+        StudentCounsellorAssignment.student_id.in_(eligible_student_ids),
         StudentCounsellorAssignment.counsellor_id == counsellor_profile.id
     ).first()
     return assignment is not None
@@ -296,7 +301,11 @@ async def send_image_message(
             Student.student_id == student_registration_number,
             Student.department.in_(["IoT", "Internet of Things"])
         ).first()
-        if not parent or not student or parent.student_id != student.id:
+        linked = db.query(ParentStudentLink).filter(
+            ParentStudentLink.parent_id == (parent.id if parent else -1),
+            ParentStudentLink.student_id == (student.id if student else -1)
+        ).first() if parent and student else None
+        if not parent or not student or (parent.student_id != student.id and not linked):
             raise HTTPException(status_code=403, detail="Parent is not linked to this IoT student")
 
         if sender.role == "counsellor":
