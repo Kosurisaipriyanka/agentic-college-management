@@ -290,6 +290,8 @@ def preview_src_registration_import(filename, raw, actor_user_id):
                 errors.append("University ID is missing or not in the student roster.")
             if not code or code not in courses:
                 errors.append("Course code is missing or not in the approved course catalogue.")
+            elif not courses[code].is_active:
+                errors.append("Course is archived in the course catalogue.")
             if not year or not semester:
                 errors.append("Academic year and semester are required.")
             if component not in {"L", "T", "P", "S"}:
@@ -301,8 +303,14 @@ def preview_src_registration_import(filename, raw, actor_user_id):
             seen_components.add(component_key)
             groups.setdefault(key, []).append(idx)
             prepared.append((idx + 2, raw_data, d, errors, key, component))
-        # A repeated student-course-term is expected only for distinct LTPS components.
-        # Any repeated key with a repeated component is invalid above.
+        # Registration-level metadata must agree across component rows.
+        for key in groups:
+            matching = [x for x in prepared if x[4] == key]
+            for field in ("Name", "CourseDesc", "Bucket", "Group", "Course Nature", "Study Year", "Section", "RegisterDate", "course ref id", "Offered To", "Offered By"):
+                values = {x[1].get(field, "") for x in matching if x[1].get(field, "")}
+                if len(values) > 1:
+                    for item in matching:
+                        item[3].append("Conflicting source values for " + field + "; HOD review required.")
         batch = AcademicImportBatch(
             import_type="SRC_REGISTRATIONS", source_filename=Path(filename).name,
             source_sha256=digest, uploaded_by=uploader.id, status="PREVIEWED",
