@@ -306,7 +306,7 @@ def preview_src_registration_import(filename, raw, actor_user_id):
         # Registration-level metadata must agree across component rows.
         for key in groups:
             matching = [x for x in prepared if x[4] == key]
-            for field in ("Name", "CourseDesc", "Bucket", "Group", "Course Nature", "Study Year", "Section", "RegisterDate", "course ref id", "Offered To", "Offered By"):
+            for field in ("name", "coursedesc", "bucket", "group", "course_nature", "study_year", "section", "registerdate", "course_ref_id", "offered_to", "offered_by"):
                 values = {x[1].get(field, "") for x in matching if x[1].get(field, "")}
                 if len(values) > 1:
                     for item in matching:
