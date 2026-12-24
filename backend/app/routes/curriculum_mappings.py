@@ -84,6 +84,48 @@ def _read_mapping_rows(filename: str, raw: bytes):
     return rows, errors
 
 
+@router.get("/specialization-mappings")
+def list_specialization_mappings(
+    specialization: Optional[str] = None,
+    degree_category: Optional[str] = None,
+    course_category: Optional[str] = None,
+    actor=Depends(require_role("hod")),
+):
+    db = SessionLocal()
+    try:
+        query = db.query(SpecializationCourseMapping)
+        if specialization:
+            query = query.filter(SpecializationCourseMapping.specialization == specialization.strip())
+        if degree_category:
+            value = degree_category.strip().upper()
+            if value not in {"REGULAR", "HONORS"}:
+                raise HTTPException(status_code=422, detail="degree_category must be Regular or Honors.")
+            query = query.filter(SpecializationCourseMapping.degree_category == value)
+        if course_category:
+            value = course_category.strip().upper()
+            if value not in {"PE-1", "PE-2", "PE-3", "SDC"}:
+                raise HTTPException(status_code=422, detail="Unsupported course category.")
+            query = query.filter(SpecializationCourseMapping.course_category == value)
+        rows = query.order_by(
+            SpecializationCourseMapping.specialization,
+            SpecializationCourseMapping.course_category,
+            SpecializationCourseMapping.course_code,
+        ).limit(500).all()
+        return {
+            "count": len(rows),
+            "mappings": [{
+                "id": row.id, "specialization": row.specialization,
+                "course_category": row.course_category, "course_code": row.course_code,
+                "course_name": row.course_name, "degree_category": row.degree_category,
+                "credits": row.credits, "curriculum_version": row.curriculum_version,
+                "source_file": row.source_file, "source_sheet": row.source_sheet,
+                "source_row": row.source_row,
+            } for row in rows],
+        }
+    finally:
+        db.close()
+
+
 @router.post("/specialization-mappings/preview")
 async def preview_specialization_mappings(file: UploadFile = File(...), actor=Depends(require_role("hod"))):
     filename = Path(file.filename or "").name
