@@ -155,6 +155,28 @@ class _AcademicDashboardState extends State<AcademicDashboard> {
         }).toList()));
   }
 
+  Widget _officialResults() {
+    final raw = record?['official_result_evidence'];
+    final results = raw is List ? raw.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList() : <Map<String, dynamic>>[];
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      _sectionTitle('Official university result evidence', Icons.verified_outlined),
+      Card(child: results.isEmpty
+        ? const Padding(padding: EdgeInsets.all(16), child: Text('No official result evidence has been imported.'))
+        : Column(children: results.map((item) => ListTile(
+            title: Text('${item['course_code'] ?? 'Course'} · ${item['grade'] ?? 'Grade not parsed'}'),
+            subtitle: Text('Academic year ${item['academic_year'] ?? '—'} · ${item['semester'] ?? '—'} · Earned credits ${item['earned_credits'] ?? '—'}\nSource: ${item['source_file'] ?? '—'} / ${item['source_sheet'] ?? '—'} / row ${item['source_row'] ?? '—'}'),
+            isThreeLine: true,
+            trailing: const Icon(Icons.description_outlined),
+            onTap: () => showDialog<void>(context: context, builder: (context) => AlertDialog(
+              title: Text('Original result cell · ${item['course_code'] ?? ''}'),
+              content: SelectableText((item['raw_result_cell'] ?? 'No raw source value').toString()),
+              actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Close'))],
+            )),
+          )).toList())),
+      const Padding(padding: EdgeInsets.symmetric(horizontal: 8, vertical: 4), child: Text('This is preserved university result evidence. It is displayed separately and is not automatically converted into marks, backlog status, or official credit eligibility.', style: TextStyle(fontSize: 11, color: Color(0xFF64748B)))),
+    ]);
+  }
+
   Widget _history(String key, String title, IconData icon) {
     final raw = record?[key];
     final items = raw is List ? raw.whereType<Map>().toList() : [];
@@ -217,6 +239,7 @@ class _AcademicDashboardState extends State<AcademicDashboard> {
         _profileCard(),
         _sectionTitle('Registered courses and marks', Icons.menu_book_outlined),
         _courses(),
+        _officialResults(),
         _history('backlog_history', 'Backlog history', Icons.history),
         _history('detention_history', 'Detention history', Icons.warning_amber_outlined),
         _history('academic_category_history', 'Academic category history', Icons.swap_horiz),
