@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 
 from app.database import SessionLocal
 from app.models.parent import Parent
@@ -52,6 +52,7 @@ def parent_children(current_user=Depends(require_role("parent"))):
 
 @router.get("/dashboard")
 def parent_dashboard(
+    student_id: str | None = Query(default=None),
     current_user=Depends(require_role("parent"))
 ):
 
@@ -74,16 +75,25 @@ def parent_dashboard(
                 detail="Parent record not found"
             )
 
-        # Find linked student
-        student = db.query(Student).filter(
-            Student.id == parent.student_id
-        ).first()
+        # Resolve the requested child only from this parent's verified links.
+        linked_ids = {parent.student_id}
+        linked_ids.update(
+            row.student_id for row in db.query(ParentStudentLink).filter(
+                ParentStudentLink.parent_id == parent.id
+            ).all()
+        )
+        if student_id:
+            student = db.query(Student).filter(
+                Student.student_id == student_id.strip(),
+                Student.id.in_(linked_ids)
+            ).first()
+            if not student:
+                raise HTTPException(status_code=404, detail="Student is not linked to this parent")
+        else:
+            student = db.query(Student).filter(Student.id == parent.student_id).first()
 
         if not student:
-            raise HTTPException(
-                status_code=404,
-                detail="Student linked to parent not found"
-            )
+            raise HTTPException(status_code=404, detail="Student linked to parent not found")
 
         # Student user information
         student_user = db.query(User).filter(
