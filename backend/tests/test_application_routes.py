@@ -24,6 +24,7 @@ def test_application_imports_and_exposes_core_routes():
     assert "/hod/academics/imports/marks/{batch_id}/approve" in paths
     assert "/hod/academics/imports/{batch_id}/approve" in paths
     assert "/hod/academics/dashboard" in paths
+    assert "/hod/academics/result-registration-reconciliation" in paths
     assert "/hod/academics/history/{student_id}" in paths
     assert "/hod/academics/history/backlogs" in paths
     assert "/hod/academics/history/detentions" in paths
