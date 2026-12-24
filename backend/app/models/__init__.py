@@ -30,3 +30,5 @@ from app.models.academic_audit_log import AcademicAuditLog
 from app.models.specialization_course_mapping import SpecializationCourseMapping
 
 from app.models.student_specialization_completion import StudentSpecializationCompletion
+
+from app.models.official_result_evidence import OfficialResultEvidence
