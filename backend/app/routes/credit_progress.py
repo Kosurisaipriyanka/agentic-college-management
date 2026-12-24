@@ -6,6 +6,7 @@ from app.database import SessionLocal
 from app.models.student import Student
 from app.models.user import User
 from app.models.parent import Parent
+from app.models.parent_student_link import ParentStudentLink
 from app.models.counsellor import Counsellor
 from app.models.credit_progress import CreditProgress
 from app.models.student_counsellor_assignment import StudentCounsellorAssignment
@@ -55,8 +56,15 @@ def authorize_view(db, student, actor):
         return
     if role == "parent":
         parent = db.query(Parent).filter(Parent.user_id == user.id).first()
-        if parent and parent.student_id == student.id:
-            return
+        if parent:
+            if parent.student_id == student.id:
+                return
+            linked = db.query(ParentStudentLink).filter(
+                ParentStudentLink.parent_id == parent.id,
+                ParentStudentLink.student_id == student.id
+            ).first()
+            if linked:
+                return
     if role == "counsellor":
         counsellor = db.query(Counsellor).filter(Counsellor.user_id == user.id).first()
         if counsellor:
