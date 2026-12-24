@@ -12,7 +12,7 @@ class AcademicImportPanel extends StatefulWidget {
 class _AcademicImportPanelState extends State<AcademicImportPanel> {
   String get endpoint => '/hod/academics/imports/${widget.importType}';
   String get heading => widget.importType=='marks'?'Academic marks import':'Academic registration import';
-  String get columns => widget.importType=='marks'?'student_id, course_code, academic_year, semester, assessment_name, marks_obtained, maximum_marks':'student_id, course_code, academic_year, semester';
+  String get columns => widget.importType=='marks'?'student_id, course_code, academic_year, semester, assessment_name, marks_obtained, maximum_marks, grade, result':'student_id, course_code, academic_year, semester';
   Map<String,dynamic>? preview;
   bool busy=false;
   String error='';
@@ -31,8 +31,8 @@ class _AcademicImportPanelState extends State<AcademicImportPanel> {
     final id=preview?['batch_id'];
     if(id==null)return;
     final confirmed=await showDialog<bool>(context:context,builder:(context)=>AlertDialog(
-      title:const Text('Approve academic registrations?'),
-      content:Text('This will create ${preview?['valid_rows']} student-course registrations.'),
+      title:Text(widget.importType=='marks'?'Approve academic marks?':'Approve academic registrations?'),
+      content:Text(widget.importType=='marks'?'This will save ${preview?['valid_rows']} assessment marks against existing registrations.':'This will create ${preview?['valid_rows']} student-course registrations.'),
       actions:[TextButton(onPressed:()=>Navigator.pop(context,false),child:const Text('Cancel')),
         FilledButton(onPressed:()=>Navigator.pop(context,true),child:const Text('Approve import'))]));
     if(confirmed!=true)return;
@@ -50,7 +50,7 @@ class _AcademicImportPanelState extends State<AcademicImportPanel> {
     crossAxisAlignment:CrossAxisAlignment.start,children:[
       Text(heading,style:const TextStyle(fontWeight:FontWeight.w800,fontSize:16)),
       const SizedBox(height:6),
-      const Text('Upload CSV/XLSX, review row-level validation, then explicitly approve. Required columns: ${columns}. Marks must match an existing student course registration.'),
+      Text('Upload CSV/XLSX, review row-level validation, then explicitly approve. Required columns: ${columns}. ${widget.importType=='marks'?'Marks must match an existing student course registration.':'Course codes must already exist in the approved catalogue.'}'),
       const SizedBox(height:12),
       Wrap(spacing:8,children:[
         OutlinedButton.icon(onPressed:busy?null:chooseFile,icon:const Icon(Icons.upload_file),label:const Text('Choose file')),
