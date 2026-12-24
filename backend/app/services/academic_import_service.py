@@ -118,7 +118,7 @@ def approve_registration_import(batch_id,actor_user_id):
             for source_row,source_data in group:
                 component=(source_data.get('component') or '').upper()
                 if component: db.add(StudentCourseComponent(registration_id=registration.id,component=component,source_file=batch.source_filename,source_sheet=source_row.source_sheet,source_row=source_row.source_row,
-                    source_data=json.dumps(payload["source"], ensure_ascii=False)))
+                    source_data=json.dumps(d, ensure_ascii=False)))
         batch.status="APPROVED"; batch.approved_by=approver.id if approver else None
         batch.approved_at=datetime.utcnow(); db.commit()
         return {"batch_id":batch.id,"status":batch.status,"imported_rows":batch.total_rows}
@@ -232,7 +232,7 @@ SRC_ALIASES = {
     "university_id": "student_id", "coursecode": "course_code",
     "coursedesc": "course_name", "ltps": "component",
     "academicyear": "academic_year", "semester": "semester",
-    "bucket": "course_category", "group": "source_group",
+    "bucket": "source_bucket", "group": "source_group",
     "course_nature": "course_nature", "study_year": "study_year",
     "section": "section", "offered_to": "offered_to",
     "offered_by": "offered_by", "profileid": "profile_id",
@@ -266,6 +266,8 @@ def preview_src_registration_import(filename, raw, actor_user_id):
             raise ValueError("Expected source sheet 'Sheet1' was not found.")
         frame = pd.read_excel(BytesIO(raw), sheet_name="Sheet1", dtype=object)
         frame.columns = [str(c).strip().lower().replace(" ", "_") for c in frame.columns]
+        if len(frame.columns) != len(set(frame.columns)):
+            raise ValueError("SRC sheet contains duplicate column headers after normalization.")
         missing = sorted(SRC_REQUIRED - set(frame.columns))
         if missing:
             raise ValueError("SRC sheet is missing required source columns: " + ", ".join(missing))
@@ -301,11 +303,11 @@ def preview_src_registration_import(filename, raw, actor_user_id):
             if component_key in seen_components:
                 errors.append("Duplicate student-course-period-component source row.")
             seen_components.add(component_key)
-            groups.setdefault(key, []).append(idx)
+            groups.setdefault(key, []).append(len(prepared))
             prepared.append((idx + 2, raw_data, d, errors, key, component))
         # Registration-level metadata must agree across component rows.
         for key in groups:
-            matching = [x for x in prepared if x[4] == key]
+            matching = [prepared[i] for i in groups[key]]
             for field in ("name", "coursedesc", "bucket", "group", "course_nature", "study_year", "section", "registerdate", "course_ref_id", "offered_to", "offered_by"):
                 values = {x[1].get(field, "") for x in matching if x[1].get(field, "")}
                 if len(values) > 1:
@@ -329,7 +331,7 @@ def preview_src_registration_import(filename, raw, actor_user_id):
         db.commit()
         grouped_preview = []
         for key, indexes in list(groups.items())[:100]:
-            matching = [x for x in prepared if x[4] == key]
+            matching = [prepared[i] for i in indexes]
             grouped_preview.append({
                 "student_id": key[0], "course_code": key[1],
                 "academic_year": key[2], "semester": key[3],
@@ -419,7 +421,8 @@ def approve_src_registration_import(batch_id, actor_user_id):
                 db.add(StudentCourseComponent(
                     registration_id=registration.id, component=component,
                     source_file=batch.source_filename, source_sheet=source_row.source_sheet,
-                    source_row=source_row.source_row))
+                    source_row=source_row.source_row,
+                    source_data=json.dumps(json.loads(source_row.normalized_data)["source"], ensure_ascii=False)))
                 component_rows += 1
             created += 1
         batch.status = "APPROVED"
