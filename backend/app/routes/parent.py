@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException
 
 from app.database import SessionLocal
 from app.models.parent import Parent
+from app.models.parent_student_link import ParentStudentLink
 from app.models.student import Student
 from app.models.user import User
 from app.models.attendance import Attendance
@@ -24,6 +25,29 @@ def get_status(percentage: float):
         return "NEEDS ATTENTION"
     else:
         return "ALERT"
+
+
+@router.get("/children")
+def parent_children(current_user=Depends(require_role("parent"))):
+    db = SessionLocal()
+    try:
+        user = db.query(User).filter(User.user_id == current_user["user_id"]).first()
+        parent = db.query(Parent).filter(Parent.user_id == user.id).first() if user else None
+        if not parent:
+            raise HTTPException(status_code=404, detail="Parent record not found")
+        linked_ids = {row.student_id for row in db.query(ParentStudentLink).filter(
+            ParentStudentLink.parent_id == parent.id
+        ).all()}
+        linked_ids.add(parent.student_id)
+        rows = db.query(Student, User).join(User, User.id == Student.user_id).filter(
+            Student.id.in_(linked_ids)
+        ).order_by(Student.student_id).all()
+        return {"children": [{
+            "student_id": student.student_id, "name": student_user.name,
+            "department": student.department, "year": student.year
+        } for student, student_user in rows]}
+    finally:
+        db.close()
 
 
 @router.get("/dashboard")

@@ -5,6 +5,7 @@ from app.database import SessionLocal
 from app.models.student import Student
 from app.models.user import User
 from app.models.parent import Parent
+from app.models.parent_student_link import ParentStudentLink
 from app.models.counsellor import Counsellor
 from app.models.student_counsellor_assignment import StudentCounsellorAssignment
 from app.services.academic_records_service import build_student_academic_record
@@ -28,7 +29,11 @@ def _resolve_student(db, student_id: str, actor: dict):
             raise HTTPException(status_code=403, detail="Access denied")
     elif role == "parent":
         parent = db.query(Parent).filter(Parent.user_id == user.id).first()
-        if not parent or parent.student_id != student.id:
+        linked = db.query(ParentStudentLink).filter(
+            ParentStudentLink.parent_id == (parent.id if parent else -1),
+            ParentStudentLink.student_id == student.id,
+        ).first()
+        if not parent or (parent.student_id != student.id and not linked):
             raise HTTPException(status_code=403, detail="Access denied")
     elif role == "counsellor":
         counsellor = db.query(Counsellor).filter(Counsellor.user_id == user.id).first()
