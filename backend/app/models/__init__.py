@@ -28,3 +28,5 @@ from app.models.student_course_component import StudentCourseComponent
 from app.models.academic_audit_log import AcademicAuditLog
 
 from app.models.specialization_course_mapping import SpecializationCourseMapping
+
+from app.models.student_specialization_completion import StudentSpecializationCompletion
