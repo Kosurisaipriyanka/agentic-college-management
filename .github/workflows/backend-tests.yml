@@ -2,9 +2,9 @@ name: Backend and Flutter checks
 
 on:
   push:
-    branches: [priyanka-backend, agentic-project-completion]
+    branches: [priyanka-backend, agentic-project-completion, feature/complete-academic-management]
   pull_request:
-    branches: [priyanka-backend]
+    branches: [priyanka-backend, feature/complete-academic-management]
 
 
 concurrency:
