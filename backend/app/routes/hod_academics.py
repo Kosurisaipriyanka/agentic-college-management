@@ -9,6 +9,7 @@ from app.models.academic_profile import AcademicProfile
 from app.models.student_course_registration import StudentCourseRegistration
 from app.models.academic_course import AcademicCourse
 from app.models.student_mark import StudentMark
+from app.models.official_result_evidence import OfficialResultEvidence
 from app.models.backlog_history import BacklogHistory
 from app.models.detention_history import DetentionHistory
 from app.models.credit_progress import CreditProgress
@@ -57,7 +58,7 @@ def academic_dashboard(
                 StudentCourseRegistration.semester.isnot(None)).distinct().all()}
         students=q.order_by(Student.student_id).offset((page-1)*page_size).limit(page_size).all()
         student_rows=[]
-        totals={"registered_students":total,"registrations":0,"marks_recorded":0,"active_backlogs":0,"verified_detentions":0}
+        totals={"registered_students":total,"registrations":0,"marks_recorded":0,"official_result_evidence_rows":0,"active_backlogs":0,"verified_detentions":0}
         for student in students:
             profile=db.query(AcademicProfile).filter(AcademicProfile.student_id==student.id).first()
             regq=db.query(StudentCourseRegistration,AcademicCourse).join(
@@ -79,6 +80,10 @@ def academic_dashboard(
                     "marks":[{"assessment":m.assessment_name,"obtained":m.marks_obtained,
                         "maximum":m.maximum_marks,"grade":m.grade,"result":m.result} for m in marks]
                 })
+            evidence_query=db.query(OfficialResultEvidence).filter(OfficialResultEvidence.student_id==student.id)
+            if academic_year:evidence_query=evidence_query.filter(OfficialResultEvidence.academic_year==academic_year)
+            if semester:evidence_query=evidence_query.filter(OfficialResultEvidence.semester==semester)
+            official_evidence=evidence_query.order_by(OfficialResultEvidence.academic_year,OfficialResultEvidence.semester,OfficialResultEvidence.course_code).all()
             backlog_count=db.query(BacklogHistory).filter(BacklogHistory.student_id==student.id,
                 BacklogHistory.status=="ACTIVE").count()
             detention_count=db.query(DetentionHistory).filter(DetentionHistory.student_id==student.id,
@@ -94,10 +99,17 @@ def academic_dashboard(
                 "current_category":profile.current_academic_category if profile else None,
                 "cgpa":profile.cgpa if profile else None,"academic_status":profile.academic_status if profile else None,
                 "credit_progress":credit_payload(credits),"registered_course_count":len(course_rows),
-                "marks_count":marks_count,"active_backlog_count":backlog_count,
+                "marks_count":marks_count,"official_result_evidence_count":len(official_evidence),
+                "official_result_evidence":[{"academic_year":r.academic_year,"semester":r.semester,
+                    "course_code":r.course_code,"raw_result_cell":r.raw_result_cell,
+                    "grade_as_reported":r.parsed_grade,"earned_credits_as_reported":r.parsed_earned_credits,
+                    "course_classification_as_reported":r.raw_course_classification,
+                    "attempt_credits_total":r.attempt_credits,"obtained_credits_total":r.obtained_credits_total,
+                    "source_file":r.source_file,"source_row":r.source_row} for r in official_evidence],
+                "active_backlog_count":backlog_count,
                 "verified_detention_count":detention_count,"courses":course_rows
             })
-            totals["registrations"]+=len(course_rows);totals["marks_recorded"]+=marks_count
+            totals["registrations"]+=len(course_rows);totals["marks_recorded"]+=marks_count;totals["official_result_evidence_rows"]+=len(official_evidence)
             totals["active_backlogs"]+=backlog_count;totals["verified_detentions"]+=detention_count
         return {"filters":{"academic_year":academic_year,"semester":semester,"category":category,
                 "specialization":specialization,"search":search,

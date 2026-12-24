@@ -3,6 +3,7 @@ from app.models.academic_profile import AcademicProfile
 from app.models.student_course_registration import StudentCourseRegistration
 from app.models.academic_course import AcademicCourse
 from app.models.student_mark import StudentMark
+from app.models.official_result_evidence import OfficialResultEvidence
 from app.models.backlog_history import BacklogHistory
 from app.models.detention_history import DetentionHistory
 from app.models.academic_category_history import AcademicCategoryHistory
@@ -44,6 +45,11 @@ def build_student_academic_record(db, student):
                 "result": mark.result,
             } for mark in marks],
         })
+
+    official_results = db.query(OfficialResultEvidence).filter(
+        OfficialResultEvidence.student_id == student.id
+    ).order_by(OfficialResultEvidence.academic_year, OfficialResultEvidence.semester,
+               OfficialResultEvidence.course_code).all()
 
     backlogs = db.query(BacklogHistory).filter(
         BacklogHistory.student_id == student.id
