@@ -4,11 +4,15 @@ import 'package:flutter/material.dart';
 import 'api_service.dart';
 
 class AcademicImportPanel extends StatefulWidget {
-  const AcademicImportPanel({super.key});
+  final String importType;
+  const AcademicImportPanel({super.key, this.importType='registrations'});
   @override
   State<AcademicImportPanel> createState() => _AcademicImportPanelState();
 }
 class _AcademicImportPanelState extends State<AcademicImportPanel> {
+  String get endpoint => '/hod/academics/imports/${widget.importType}';
+  String get heading => widget.importType=='marks'?'Academic marks import':'Academic registration import';
+  String get columns => widget.importType=='marks'?'student_id, course_code, academic_year, semester, assessment_name, marks_obtained, maximum_marks':'student_id, course_code, academic_year, semester';
   Map<String,dynamic>? preview;
   bool busy=false;
   String error='';
@@ -17,7 +21,7 @@ class _AcademicImportPanelState extends State<AcademicImportPanel> {
     if(picked.isEmpty||picked.first.path==null)return;
     setState(() { busy=true; error=''; preview=null; });
     try {
-      final result=await ApiService.instance.uploadRoster('/hod/academics/imports/registrations/preview',File(picked.first.path!));
+      final result=await ApiService.instance.uploadRoster('${endpoint}/preview',File(picked.first.path!));
       if(mounted)setState(()=>preview=result);
     } catch(e) {
       if(mounted)setState(()=>error=e.toString().replaceFirst('Exception: ',''));
@@ -34,7 +38,7 @@ class _AcademicImportPanelState extends State<AcademicImportPanel> {
     if(confirmed!=true)return;
     setState(()=>busy=true);
     try {
-      final result=await ApiService.instance.postJson('/hod/academics/imports/$id/approve',{});
+      final result=await ApiService.instance.postJson('${endpoint}/$id/approve',{});
       if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Imported ${result['imported_rows']} rows.')));
       if(mounted)setState(()=>preview=null);
     } catch(e) {
@@ -44,9 +48,9 @@ class _AcademicImportPanelState extends State<AcademicImportPanel> {
   @override
   Widget build(BuildContext context)=>Card(child:Padding(padding:const EdgeInsets.all(16),child:Column(
     crossAxisAlignment:CrossAxisAlignment.start,children:[
-      const Text('Academic registration import',style:TextStyle(fontWeight:FontWeight.w800,fontSize:16)),
+      Text(heading,style:const TextStyle(fontWeight:FontWeight.w800,fontSize:16)),
       const SizedBox(height:6),
-      const Text('Upload CSV/XLSX, review row-level validation, then explicitly approve. Required columns: student_id, course_code, academic_year, semester. Course codes must already exist in the approved catalogue.'),
+      const Text('Upload CSV/XLSX, review row-level validation, then explicitly approve. Required columns: ${columns}. Marks must match an existing student course registration.'),
       const SizedBox(height:12),
       Wrap(spacing:8,children:[
         OutlinedButton.icon(onPressed:busy?null:chooseFile,icon:const Icon(Icons.upload_file),label:const Text('Choose file')),

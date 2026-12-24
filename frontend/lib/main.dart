@@ -1088,6 +1088,7 @@ class _DashboardPageState extends State<DashboardPage> {
         attendanceImporter(),
         if (widget.role == 'hod') const HodTools(),
         if (widget.role == 'hod') const AcademicImportPanel(),
+        if (widget.role == 'hod') const AcademicImportPanel(importType: 'marks'),
         if (widget.role == 'hod') const AcademicCourseCataloguePanel(),
         if (widget.role == 'hod' || widget.role == 'counsellor') sectionHeading('Parent communication', 'Share images and updates securely', Icons.forum_outlined),
         imageComposer(),
