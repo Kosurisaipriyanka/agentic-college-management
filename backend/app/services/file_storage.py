@@ -31,7 +31,7 @@ def _local_root() -> Path:
 def _safe_key(key: str) -> str:
     normalized = str(key or "").replace("\\", "/").lstrip("/")
     parts = Path(normalized).parts
-    if not normalized or any(part in {"", ".", ".."} for part in parts):
+    if not normalized or not parts or any(part in {"", ".", ".."} for part in parts):
         raise StorageError("Invalid storage object key")
     return "/".join(parts)
 
@@ -124,3 +124,11 @@ def delete_file(key: str) -> None:
     )
     if response.status_code not in (200, 204, 404):
         raise StorageError(f"Supabase Storage delete failed ({response.status_code})")
+
+
+def key_from_record_path(path: str) -> str:
+    """Convert historical DB paths (uploads/images/...) to private object keys."""
+    normalized = str(path or "").replace("\\\\", "/")
+    if normalized.startswith("uploads/"):
+        normalized = normalized[len("uploads/"):]
+    return _safe_key(normalized)
