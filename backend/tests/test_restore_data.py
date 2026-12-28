@@ -55,3 +55,14 @@ def test_restore_media_refuses_non_empty_destination(tmp_path):
     with pytest.raises(FileExistsError):
         restore_media(archive_path, target)
     assert (target / "keep.txt").read_text(encoding="utf-8") == "keep"
+
+
+def test_restore_database_does_not_replace_existing_target(tmp_path):
+    backup = tmp_path / "backup.sqlite3"
+    with sqlite3.connect(backup) as connection:
+        connection.execute("CREATE TABLE sample (value TEXT)")
+    target = tmp_path / "target.sqlite3"
+    target.write_text("existing", encoding="utf-8")
+    with pytest.raises(FileExistsError):
+        restore_database(backup, target)
+    assert target.read_text(encoding="utf-8") == "existing"
