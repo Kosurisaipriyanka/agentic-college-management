@@ -44,6 +44,21 @@ def _sheet(sheets, name):
     return None
 
 
+def _validate_master_attendance_values(conducted_value, attended_value, percentage_value):
+    conducted = float(conducted_value)
+    attended = float(attended_value)
+    percentage = float(percentage_value)
+    if not all(math.isfinite(value) for value in (conducted, attended, percentage)):
+        raise ValueError("attendance values must be finite numbers")
+    if conducted < 0 or attended < 0 or attended > conducted:
+        raise ValueError("invalid conducted/attended class counts")
+    if not conducted.is_integer() or not attended.is_integer():
+        raise ValueError("conducted/attended class counts must be whole numbers")
+    if not 0 <= percentage <= 100:
+        raise ValueError("attendance percentage must be between 0 and 100")
+    return conducted, attended, percentage
+
+
 def _duplicates(values):
     clean_values = [_clean(value) for value in values]
     clean_values = [value for value in clean_values if value]
@@ -138,19 +153,11 @@ async def preview_master_workbook(
         student_id = _clean(row["student_id"])
         course_code = _clean(row["course_code"])
         try:
-            conducted = float(row["conducted_classes"])
-            attended = float(row["attended_classes"])
-            percentage = float(row["attendance_percentage"])
             if not student_id or not course_code:
                 raise ValueError("student ID or course code is blank")
-            if not all(math.isfinite(value) for value in (conducted, attended, percentage)):
-                raise ValueError("attendance values must be finite numbers")
-            if conducted < 0 or attended < 0 or attended > conducted:
-                raise ValueError("invalid conducted/attended class counts")
-            if not conducted.is_integer() or not attended.is_integer():
-                raise ValueError("conducted/attended class counts must be whole numbers")
-            if not 0 <= percentage <= 100:
-                raise ValueError("attendance percentage must be between 0 and 100")
+            _validate_master_attendance_values(
+                row["conducted_classes"], row["attended_classes"], row["attendance_percentage"]
+            )
         except (TypeError, ValueError):
             invalid_attendance_rows.append(int(idx) + 2)
 
