@@ -48,6 +48,15 @@ def student_status(subjects: list[dict]) -> str:
     return "GOOD"
 
 
+def is_risk_student(subjects: list[dict]) -> bool:
+    """Risk includes every valid subject at or below the 85% attention boundary."""
+    return any(
+        item["attendance_percentage"] is not None
+        and item["attendance_percentage"] <= 85
+        for item in subjects
+    )
+
+
 def _context(db: Session, current_user: dict):
     user = db.query(User).filter(User.user_id == current_user["user_id"]).first()
     if not user:
@@ -114,10 +123,7 @@ def _student_payload(db: Session, student: Student, user: User):
         "moderate_subjects": counts["MODERATE"],
         "good_subjects": counts["GOOD"],
         "no_data_subjects": counts["NO DATA"],
-        "risk_student": any(
-            row["attendance_percentage"] is not None
-            and row["attendance_percentage"] < 85 for row in subjects
-        ),
+        "risk_student": is_risk_student(subjects),
     }
 
 
