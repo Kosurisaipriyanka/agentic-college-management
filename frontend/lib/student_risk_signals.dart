@@ -52,15 +52,15 @@ class _StudentRiskSignalsWidgetState extends State<StudentRiskSignalsWidget> {
                 child: Padding(
                   padding: const EdgeInsets.all(10),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('\${student['student_name'] ?? 'Student'} · \${student['student_id'] ?? ''}',
+                    Text('${student['student_name'] ?? 'Student'} · ${student['student_id'] ?? ''}',
                       style: const TextStyle(fontWeight: FontWeight.w700)),
-                    Text('Year \${student['year'] ?? '-'} · Attendance \${student['attendance_status'] ?? 'NO DATA'}'),
+                    Text('Year ${student['year'] ?? '-'} · Attendance ${student['attendance_status'] ?? 'NO DATA'}'),
                     ...signals.map((signal) => Padding(
                       padding: const EdgeInsets.only(top: 6),
                       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         const Icon(Icons.info_outline, size: 16),
                         const SizedBox(width: 6),
-                        Expanded(child: Text('\${signal['severity'] ?? 'INFO'} · \${signal['message'] ?? ''}')),
+                        Expanded(child: Text('${signal['severity'] ?? 'INFO'} · ${signal['message'] ?? ''}')),
                       ]),
                     )),
                   ]),
