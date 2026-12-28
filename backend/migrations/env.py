@@ -4,7 +4,7 @@ import os
 from alembic import context
 from sqlalchemy import engine_from_config, pool
 
-from app.database import Base
+from app.database import Base, normalize_database_url
 import app.models  # noqa: F401 - register every ORM model on Base.metadata
 
 config = context.config
@@ -19,7 +19,7 @@ def database_url():
     if not url:
         # Match the backend's local SQLite default when no env override is set.
         return "sqlite:///./college.db"
-    return url
+    return normalize_database_url(url)
 
 
 def run_migrations_offline():
