@@ -1,4 +1,4 @@
-import hashlib,json
+import hashlib,json,math
 from datetime import datetime
 from io import BytesIO,StringIO
 from pathlib import Path
@@ -34,6 +34,7 @@ def preview_registration_import(filename,raw,actor_user_id):
     missing=sorted(REQUIRED-set(frame.columns)); unknown=sorted(set(frame.columns)-ALLOWED)
     if missing: raise ValueError("Missing required columns: "+", ".join(missing))
     if unknown: raise ValueError("Unrecognised columns need HOD mapping: "+", ".join(unknown))
+    if frame.empty: raise ValueError("The uploaded registration file contains no data rows.")
     digest=hashlib.sha256(raw).hexdigest()
     db=SessionLocal()
     try:
@@ -142,6 +143,7 @@ def preview_marks_import(filename,raw,actor_user_id):
     missing=sorted(MARK_REQUIRED-set(frame.columns)); unknown=sorted(set(frame.columns)-MARK_ALLOWED)
     if missing: raise ValueError("Missing required columns: "+", ".join(missing))
     if unknown: raise ValueError("Unrecognised columns: "+", ".join(unknown))
+    if frame.empty: raise ValueError("The uploaded marks file contains no data rows.")
     digest=hashlib.sha256(raw).hexdigest()
     db=SessionLocal()
     try:
@@ -166,6 +168,7 @@ def preview_marks_import(filename,raw,actor_user_id):
             if not d["assessment_name"]: errors.append("Assessment name is required.")
             try:
                 obtained=float(d["marks_obtained"]); maximum=float(d["maximum_marks"])
+                if not math.isfinite(obtained) or not math.isfinite(maximum): raise ValueError()
                 if maximum<=0 or obtained<0 or obtained>maximum: raise ValueError()
                 d["marks_obtained"]=obtained; d["maximum_marks"]=maximum
             except (ValueError,TypeError):
@@ -268,6 +271,8 @@ def preview_src_registration_import(filename, raw, actor_user_id):
         frame.columns = [str(c).strip().lower().replace(" ", "_") for c in frame.columns]
         if len(frame.columns) != len(set(frame.columns)):
             raise ValueError("SRC sheet contains duplicate column headers after normalization.")
+        if frame.empty:
+            raise ValueError("The SRC worksheet contains no registration rows.")
         missing = sorted(SRC_REQUIRED - set(frame.columns))
         if missing:
             raise ValueError("SRC sheet is missing required source columns: " + ", ".join(missing))
