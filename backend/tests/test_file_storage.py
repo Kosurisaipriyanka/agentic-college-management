@@ -68,3 +68,18 @@ def test_supabase_missing_object_returns_file_not_found(monkeypatch):
 
     with pytest.raises(FileNotFoundError):
         file_storage.read_file("images/missing.png")
+
+
+def test_legacy_database_upload_paths_map_to_private_object_keys():
+    assert file_storage.key_from_record_path("uploads/images/abc.png") == "images/abc.png"
+    assert file_storage.key_from_record_path("uploads/voice_messages/abc.webm") == "voice_messages/abc.webm"
+
+
+def test_legacy_path_traversal_is_rejected():
+    with pytest.raises(file_storage.StorageError):
+        file_storage.key_from_record_path("uploads/images/../../secret.txt")
+
+
+def test_dot_only_key_is_rejected():
+    with pytest.raises(file_storage.StorageError):
+        file_storage._safe_key(".")
