@@ -35,3 +35,25 @@ def test_schema_audit_reports_missing_column():
 
     report = audit_schema(engine, expected)
     assert report["missing_columns"] == {"sample": ["name"]}
+
+
+def test_schema_audit_reports_type_nullability_and_primary_key_differences():
+    engine = create_engine("sqlite:///:memory:")
+    expected = MetaData()
+    Table(
+        "sample", expected,
+        Column("id", Integer, primary_key=True),
+        Column("name", String, nullable=False),
+    )
+    actual = MetaData()
+    Table(
+        "sample", actual,
+        Column("id", String, primary_key=True),
+        Column("name", String, nullable=True),
+    )
+    actual.create_all(engine)
+
+    report = audit_schema(engine, expected)
+    assert "sample" in report["column_definition_differences"]
+    assert "id" in report["column_definition_differences"]["sample"]
+    assert "name" in report["column_definition_differences"]["sample"]
