@@ -165,15 +165,51 @@ async def import_specialization_mappings(file: UploadFile = File(...), reason: s
         user = db.query(User).filter(User.user_id == actor["user_id"]).first()
         if not user:
             raise HTTPException(status_code=401, detail="HOD account not found.")
-        created, skipped = 0, 0
+        # Preflight every existing mapping before writing anything. Identical
+        # re-imports are safe; differing source evidence must be reviewed.
+        conflicts = []
+        existing_mappings = {}
         for item in rows:
-            exists = db.query(SpecializationCourseMapping).filter(
+            existing = db.query(SpecializationCourseMapping).filter(
                 SpecializationCourseMapping.specialization == item["specialization"],
                 SpecializationCourseMapping.course_code == item["course_code"],
                 SpecializationCourseMapping.degree_category == item["degree_category"],
                 SpecializationCourseMapping.curriculum_version == "Y23",
             ).first()
-            if exists:
+            if existing:
+                existing_mappings[(item["specialization"], item["course_code"], item["degree_category"])] = existing
+                same = (
+                    existing.course_category == item["course_category"]
+                    and existing.course_name == item["course_name"]
+                    and existing.credits == item["credits"]
+                )
+                if not same:
+                    conflicts.append({
+                        "specialization": item["specialization"],
+                        "course_code": item["course_code"],
+                        "degree_category": item["degree_category"],
+                        "existing": {
+                            "course_category": existing.course_category,
+                            "course_name": existing.course_name,
+                            "credits": existing.credits,
+                        },
+                        "incoming": {
+                            "course_category": item["course_category"],
+                            "course_name": item["course_name"],
+                            "credits": item["credits"],
+                        },
+                    })
+        if conflicts:
+            raise HTTPException(status_code=409, detail={
+                "message": "Existing curriculum mappings differ from the uploaded source; no records imported.",
+                "conflicting_rows": len(conflicts),
+                "conflicts": conflicts[:100],
+            })
+
+        created, skipped = 0, 0
+        for item in rows:
+            mapping_key = (item["specialization"], item["course_code"], item["degree_category"])
+            if mapping_key in existing_mappings:
                 skipped += 1
                 continue
             course = db.query(AcademicCourse).filter(AcademicCourse.course_code == item["course_code"]).first()
