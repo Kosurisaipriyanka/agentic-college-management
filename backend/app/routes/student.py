@@ -7,6 +7,7 @@ from app.models.attendance import Attendance
 from app.models.subject import Subject
 from app.models.credit_progress import CreditProgress
 from app.routes.credit_progress import credit_payload
+from app.routes.hod import attendance_percentage, calculate_overall_attendance
 from app.utils.auth_utils import require_role
 
 router = APIRouter(
@@ -15,8 +16,10 @@ router = APIRouter(
 )
 
 
-def get_status(percentage: float):
+def get_status(percentage: float | None):
     # Match the HOD policy: GOOD is strictly above 85%; 75–85% needs attention.
+    if percentage is None:
+        return "NO DATA"
     if percentage > 85:
         return "GOOD"
     if percentage >= 75:
@@ -58,24 +61,14 @@ def student_dashboard(
             subjects.append({
                 "subject_code": subject.code,
                 "subject_name": subject.name,
-                "attendance_percentage": attendance.percentage,
+                "attendance_percentage": attendance_percentage(attendance),
                 "classes_attended": attendance.classes_attended,
                 "classes_conducted": attendance.classes_conducted,
-                "status": get_status(attendance.percentage)
+                "status": get_status(attendance_percentage(attendance))
             })
 
-        total_conducted = sum(
-            (attendance.classes_conducted or 0)
-            for attendance, subject in attendance_records
-        )
-        total_attended = sum(
-            (attendance.classes_attended or 0)
-            for attendance, subject in attendance_records
-        )
-        overall_attendance = (
-            (total_attended / total_conducted) * 100
-            if total_conducted > 0 else 0
-        )
+        valid_records = [attendance for attendance, _ in attendance_records if attendance_percentage(attendance) is not None]
+        overall_attendance = calculate_overall_attendance(valid_records) if valid_records else None
 
         credits = db.query(CreditProgress).filter(CreditProgress.student_id == student.id).first()
 
@@ -85,9 +78,7 @@ def student_dashboard(
             "department": student.department,
             "year": student.year,
             "credits": credit_payload(credits),
-            "overall_attendance": round(
-                overall_attendance, 2
-            ),
+            "overall_attendance": round(overall_attendance, 2) if overall_attendance is not None else None,
             "overall_status": get_status(
                 overall_attendance
             ),
