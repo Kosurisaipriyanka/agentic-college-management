@@ -1,6 +1,7 @@
 
 from pathlib import Path
 from uuid import uuid4
+from tempfile import NamedTemporaryFile
 
 from fastapi import (
     APIRouter, Depends, File, Form, HTTPException, UploadFile
@@ -15,21 +16,16 @@ from app.models.counsellor import Counsellor
 from app.models.student_counsellor_assignment import StudentCounsellorAssignment
 from app.models.voice_message import VoiceMessage
 from app.utils.auth_utils import get_current_user
-from fastapi.responses import FileResponse
+from fastapi.responses import Response
 import mimetypes
 from app.services.transcription import transcribe_audio
 from pydantic import BaseModel, Field
 from app.models.message import Message
+from app.services.file_storage import store_file, read_file, delete_file, key_from_record_path, StorageError
 
 router = APIRouter(
     prefix="/voice-messages",
     tags=["Voice Messages"]
-)
-
-UPLOAD_DIR = (
-    Path(__file__).resolve().parents[2]
-    / "uploads"
-    / "voice_messages"
 )
 
 MAX_FILE_SIZE = 10 * 1024 * 1024  # 10 MB
@@ -94,7 +90,7 @@ async def upload_voice_message(
     current_user=Depends(get_current_user)
 ):
     db = SessionLocal()
-    saved_path = None
+    stored_key = None
 
     try:
         if current_user["role"] not in ("parent", "counsellor"):
@@ -147,16 +143,15 @@ async def upload_voice_message(
                 detail="Audio file must be 10 MB or smaller"
             )
 
-        UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
-
         filename = f"{uuid4().hex}{extension}"
-        file_path = UPLOAD_DIR / filename
+        content_type = mimetypes.guess_type(filename)[0] or "application/octet-stream"
+        stored_key = store_file(
+            f"voice_messages/{filename}",
+            audio_data,
+            content_type,
+        )
 
-        with open(file_path, "wb") as audio:
-            audio.write(audio_data)
-
-        saved_path = file_path
-
+        # Keep the existing DB path shape for compatibility with historical rows.
         relative_path = (
             Path("uploads") / "voice_messages" / filename
         ).as_posix()
@@ -186,8 +181,8 @@ async def upload_voice_message(
     except Exception:
         db.rollback()
 
-        if saved_path and saved_path.exists():
-            saved_path.unlink()
+        if stored_key:
+            delete_file(stored_key)
 
         raise
 
@@ -313,34 +308,15 @@ def play_voice_message(
                 detail="You cannot access this recording"
             )
 
-        upload_root = UPLOAD_DIR.resolve()
-        file_path = (
-            upload_root / Path(msg.audio_path).name
-        ).resolve()
+        try:
+            audio_data = read_file(key_from_record_path(msg.audio_path))
+        except FileNotFoundError as exc:
+            raise HTTPException(status_code=404, detail="Audio file not found on server") from exc
+        except StorageError as exc:
+            raise HTTPException(status_code=503, detail="Audio storage is unavailable") from exc
 
-        # Prevent access outside the voice-message storage folder.
-        if not file_path.is_relative_to(upload_root):
-            raise HTTPException(
-                status_code=400,
-                detail="Invalid audio path"
-            )
-
-        if not file_path.is_file():
-            raise HTTPException(
-                status_code=404,
-                detail="Audio file not found on server"
-            )
-
-        media_type = (
-            mimetypes.guess_type(file_path.name)[0]
-            or "application/octet-stream"
-        )
-
-        return FileResponse(
-            path=file_path,
-            media_type=media_type,
-            filename=file_path.name
-        )
+        media_type = mimetypes.guess_type(Path(msg.audio_path).name)[0] or "application/octet-stream"
+        return Response(content=audio_data, media_type=media_type)
 
     finally:
         db.close()
@@ -413,27 +389,23 @@ def transcribe_voice_message(
                 detail="Language must be auto, en, or te"
             )
 
-        upload_root = UPLOAD_DIR.resolve()
-        file_path = (
-            upload_root / Path(voice_msg.audio_path).name
-        ).resolve()
+        try:
+            audio_data = read_file(key_from_record_path(voice_msg.audio_path))
+        except FileNotFoundError as exc:
+            raise HTTPException(status_code=404, detail="Audio file not found on server") from exc
+        except StorageError as exc:
+            raise HTTPException(status_code=503, detail="Audio storage is unavailable") from exc
 
-        if not file_path.is_relative_to(upload_root):
-            raise HTTPException(
-                status_code=400,
-                detail="Invalid audio path"
-            )
-
-        if not file_path.is_file():
-            raise HTTPException(
-                status_code=404,
-                detail="Audio file not found on server"
-            )
-
-        transcript = transcribe_audio(
-            str(file_path),
-            language=language
-        )
+        suffix = Path(voice_msg.audio_path).suffix or ".audio"
+        temporary_path = None
+        try:
+            with NamedTemporaryFile(suffix=suffix, delete=False) as temporary_file:
+                temporary_file.write(audio_data)
+                temporary_path = temporary_file.name
+            transcript = transcribe_audio(temporary_path, language=language)
+        finally:
+            if temporary_path:
+                Path(temporary_path).unlink(missing_ok=True)
 
         voice_msg.transcript = transcript
         db.commit()
