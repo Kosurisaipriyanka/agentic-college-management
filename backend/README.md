@@ -86,6 +86,17 @@ docker compose exec api python scripts/backup_data.py --output-dir /data/backups
 ```
 The database backup is written under the persistent `college_data` volume and the media archive is written alongside it. Copy backups off the deployment host regularly and encrypt them because they contain private student records and messages. Periodically test restoring both the SQLite file and media archive. This script supports SQLite only; use the database provider's managed backup/export tooling for PostgreSQL.
 
+### Safe restore test
+Restore scripts never overwrite an existing database or a non-empty uploads directory. First create backups, then choose a separate empty test destination.
+
+From the `backend` directory:
+```powershell
+python scripts/restore_data.py --database-backup .\backups\college-YYYYMMDD.sqlite3 --target-db .\restore-test\college.db --media-archive .\backups\uploads-YYYYMMDD.tar.gz --target-uploads .\restore-test\uploads --confirm
+```
+Replace the example backup filenames with the actual filenames printed by `backup_data.py`. If no media archive was created, omit both `--media-archive` and `--target-uploads`.
+
+After restoration, inspect the restored database using a separate temporary `DATABASE_URL`, verify representative student records and uploaded files, and only then consider a controlled recovery. Never point the live application at a restore-test directory. Keep encrypted off-host backups and follow the institution's data-retention and privacy requirements.
+
 ### Versioned database migration setup
 Alembic configuration is now included under `backend/alembic.ini` and `backend/migrations/`. The environment loads the application's SQLAlchemy metadata, including the registered ORM models, and reads `DATABASE_URL`.
 
