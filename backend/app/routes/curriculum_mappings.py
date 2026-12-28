@@ -30,7 +30,13 @@ def _read_mapping_rows(filename: str, raw: bytes):
     if SHEET_NAME not in workbook.sheetnames:
         raise ValueError(f"Required sheet '{SHEET_NAME}' was not found.")
     sheet = workbook[SHEET_NAME]
-    header = [str(v).strip() if v is not None else "" for v in next(sheet.iter_rows(min_row=1, max_row=1, values_only=True))]
+    header_rows = sheet.iter_rows(min_row=1, max_row=1, values_only=True)
+    try:
+        header_row = next(header_rows)
+    except StopIteration:
+        workbook.close()
+        raise ValueError(f"Required sheet '{SHEET_NAME}' is empty.")
+    header = [str(v).strip() if v is not None else "" for v in header_row]
     positions = {name: header.index(name) for name in REQUIRED_HEADERS if name in header}
     missing = [name for name in REQUIRED_HEADERS if name not in positions]
     if missing:
@@ -67,7 +73,7 @@ def _read_mapping_rows(filename: str, raw: bytes):
             credits = int(item["credits"])
             if credits < 0 or credits > 30: raise ValueError()
             item["credits"] = credits
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, OverflowError):
             problems.append("Credits must be a whole number between 0 and 30.")
         if problems:
             errors.append({"source_row": row_number, "course_code": item["course_code"], "errors": problems})
