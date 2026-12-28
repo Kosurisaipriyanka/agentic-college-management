@@ -260,7 +260,7 @@ def get_risk_students(
 
             overall = calculate_overall_attendance(attendance_records)
 
-            if has_subject_below_threshold(attendance_records, threshold=85):
+            if has_subject_at_or_below_threshold(attendance_records, threshold=85):
                 user = db.query(User).filter(
                     User.id == student.user_id
                 ).first()
