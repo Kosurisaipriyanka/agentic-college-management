@@ -11,7 +11,6 @@ class StudentSupportWidget extends StatefulWidget {
 
 class _StudentSupportWidgetState extends State<StudentSupportWidget> {
   final question = TextEditingController();
-  final scroll = ScrollController();
   bool loading = false;
   String answer = '';
   String topic = '';
@@ -20,7 +19,6 @@ class _StudentSupportWidgetState extends State<StudentSupportWidget> {
   @override
   void dispose() {
     question.dispose();
-    scroll.dispose();
     super.dispose();
   }
 
