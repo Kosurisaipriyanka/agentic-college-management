@@ -21,12 +21,12 @@ MAX_IMPORT_BYTES = 10 * 1024 * 1024
 
 
 def _validate_mapping_dataframe(df):
-    if df.empty:
-        raise ValueError("Mapping sheet contains no student assignments")
     required = {"student_id", "counsellor_name", "counsellor_employee_id"}
     missing = sorted(required - set(df.columns))
     if missing:
         raise ValueError("Mapping sheet is missing required columns: " + ", ".join(missing))
+    if df.empty:
+        raise ValueError("Mapping sheet contains no student assignments")
 
 
 def _normalize(value):
