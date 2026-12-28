@@ -51,3 +51,35 @@ jobs:
           path: frontend/build/app/outputs/flutter-apk/app-debug.apk
           if-no-files-found: error
           retention-days: 7
+
+  postgres-compatibility:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: ci_user
+          POSTGRES_PASSWORD: ci_password
+          POSTGRES_DB: college_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ci_user -d college_ci"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -r requirements.txt
+      - name: Run backend tests against PostgreSQL
+        env:
+          JWT_SECRET_KEY: ci-only-test-secret-not-for-production
+          DATABASE_URL: postgresql://ci_user:ci_password@localhost:5432/college_ci
+          STORAGE_BACKEND: local
+        run: pytest -q
