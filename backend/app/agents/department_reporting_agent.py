@@ -2,12 +2,20 @@
 
 
 def _non_negative_count(value) -> int:
-    """Normalize a persisted count defensively; invalid values contribute zero."""
+    """Accept only finite, whole, non-negative counts; invalid values contribute zero."""
+    import math
+
+    if value is None:
+        return 0
+    if isinstance(value, bool):
+        return 0
     try:
-        parsed = int(value or 0)
+        parsed = float(value)
     except (TypeError, ValueError, OverflowError):
         return 0
-    return parsed if parsed >= 0 else 0
+    if not math.isfinite(parsed) or parsed < 0 or not parsed.is_integer():
+        return 0
+    return int(parsed)
 
 
 def build_department_report(student_risk_rows: list[dict]) -> dict:
