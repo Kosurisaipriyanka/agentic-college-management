@@ -1,0 +1,90 @@
+from types import SimpleNamespace
+
+import pytest
+from fastapi import HTTPException
+
+from app.models.user import User
+from app.models.parent import Parent
+from app.models.parent_student_link import ParentStudentLink
+from app.models.counsellor import Counsellor
+from app.models.student_counsellor_assignment import StudentCounsellorAssignment
+from app.routes.agent_workflow import authorized_student
+
+
+class FakeQuery:
+    def __init__(self, value):
+        self.value = value
+
+    def filter(self, *_args, **_kwargs):
+        return self
+
+    def first(self):
+        return self.value
+
+
+class FakeDB:
+    def __init__(self, values):
+        self.values = values
+
+    def query(self, model):
+        return FakeQuery(self.values.get(model))
+
+
+def make_student():
+    return SimpleNamespace(
+        id=20, student_id="2300100020", user_id=200, department="IoT"
+    )
+
+
+def test_parent_can_access_linked_child_in_agent_workflow():
+    student = make_student()
+    parent_user = SimpleNamespace(id=300)
+    parent = SimpleNamespace(id=30, user_id=300, student_id=10)
+    link = SimpleNamespace(parent_id=30, student_id=student.id)
+    db = FakeDB({
+        User: parent_user,
+        Parent: parent,
+        ParentStudentLink: link,
+    })
+
+    assert authorized_student(db, student.student_id, {"role": "parent", "user_id": "PARENT"}) is student
+
+
+def test_parent_cannot_access_unlinked_child_in_agent_workflow():
+    student = make_student()
+    db = FakeDB({
+        User: SimpleNamespace(id=300),
+        Parent: SimpleNamespace(id=30, user_id=300, student_id=10),
+        ParentStudentLink: None,
+    })
+
+    with pytest.raises(HTTPException) as exc:
+        authorized_student(db, student.student_id, {"role": "parent", "user_id": "PARENT"})
+    assert exc.value.status_code == 403
+
+
+def test_assigned_counsellor_can_access_student_in_agent_workflow():
+    student = make_student()
+    counsellor_user = SimpleNamespace(id=400)
+    counsellor = SimpleNamespace(id=40, user_id=400)
+    assignment = SimpleNamespace(student_id=student.id, counsellor_id=40)
+    db = FakeDB({
+        User: counsellor_user,
+        Counsellor: counsellor,
+        StudentCounsellorAssignment: assignment,
+    })
+
+    assert authorized_student(db, student.student_id, {"role": "counsellor", "user_id": "COUNSELLOR"}) is student
+
+
+def test_unassigned_counsellor_cannot_access_student_in_agent_workflow():
+    student = make_student()
+    db = FakeDB({
+        User: SimpleNamespace(id=400),
+        Counsellor: SimpleNamespace(id=40, user_id=400),
+        StudentCounsellorAssignment: None,
+    })
+
+    with pytest.raises(HTTPException) as exc:
+        authorized_student(db, student.student_id, {"role": "counsellor", "user_id": "COUNSELLOR"})
+    assert exc.value.status_code == 403
