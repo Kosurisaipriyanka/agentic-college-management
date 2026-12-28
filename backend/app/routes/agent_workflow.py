@@ -15,7 +15,7 @@ from app.models.message import Message
 from app.models.agent_message_draft import AgentMessageDraft
 from app.models.student_counsellor_assignment import StudentCounsellorAssignment
 from app.agents.attendance_agent import build_attendance_summary, draft_parent_message
-from app.agents.student_support_agent import answer_student_question
+from app.agents.orchestrator_agent import orchestrate_student_question
 from app.utils.auth_utils import get_current_user
 
 router = APIRouter(prefix="/agent", tags=["Agentic Attendance Workflow"])
@@ -225,7 +225,7 @@ def ask_student_support(
     if not question:
         raise HTTPException(status_code=422, detail="Question cannot be blank")
     student = authorized_student(db, data.registration_number.strip(), actor)
-    result = answer_student_question(db, student, question)
+    result = orchestrate_student_question(db, student, question)
     result["student_id"] = student.student_id
     result["note"] = "Answers use imported or verified records only. Missing values are not estimated."
     return result
