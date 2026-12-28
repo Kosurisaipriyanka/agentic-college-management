@@ -2,7 +2,8 @@ from app.agents.attendance_agent import status, draft_parent_message
 
 
 def test_attendance_thresholds():
-    assert status(85) == "GOOD"
+    assert status(85.01) == "GOOD"
+    assert status(85) == "NEEDS ATTENTION"
     assert status(84.99) == "NEEDS ATTENTION"
     assert status(75) == "NEEDS ATTENTION"
     assert status(74.99) == "ALERT"
@@ -71,3 +72,20 @@ def test_llm_request_uses_small_model_and_bounded_generation(monkeypatch):
     assert calls["json"]["options"]["num_predict"] == 128
     assert calls["json"]["options"]["temperature"] == 0.1
     assert calls["timeout"] == 12
+
+
+def test_exactly_85_percent_triggers_parent_message_review(monkeypatch):
+    import app.agents.attendance_agent as agent
+
+    def unexpected_call(*args, **kwargs):
+        raise AssertionError("85 percent is in the needs-attention band")
+
+    monkeypatch.setattr(agent.requests, "post", unexpected_call)
+    summary = {
+        "student_id": "2300100001", "student_name": "Sample Student",
+        "overall_attendance": 85.0,
+        "subjects": [{"subject_name": "IoT Basics", "attendance_percentage": 85.0}]
+    }
+    result = draft_parent_message(summary)
+    assert result["source"] == "rule_based_fallback"
+    assert "85.0%" in result["draft"]
