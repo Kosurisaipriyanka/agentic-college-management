@@ -1,6 +1,6 @@
 
 from fastapi import APIRouter, Depends, HTTPException, File, Form, UploadFile
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from pathlib import Path
 from uuid import uuid4
 from pydantic import BaseModel, Field
@@ -16,6 +16,7 @@ from app.models.counsellor import Counsellor
 from app.models.student_counsellor_assignment import StudentCounsellorAssignment
 from app.models.image_message import ImageMessage
 from app.utils.auth_utils import get_current_user
+from app.services.file_storage import store_file, read_file, delete_file, key_from_record_path, StorageError
 
 def clean_message_text(message: str) -> str:
     """Normalize user message text and reject whitespace-only messages."""
@@ -291,7 +292,7 @@ async def send_image_message(
 ):
     """Send an image to the parent account linked to a student."""
     db = SessionLocal()
-    saved_path = None
+    stored_key = None
     try:
         sender = get_user(db, current_user["user_id"])
         if not sender or sender.role != current_user["role"]:
@@ -334,10 +335,13 @@ async def send_image_message(
         if not IMAGE_SIGNATURES[extension](data):
             raise HTTPException(status_code=400, detail="File contents do not match a supported image format")
 
-        IMAGE_DIR.mkdir(parents=True, exist_ok=True)
         filename = f"{uuid4().hex}{extension}"
-        saved_path = IMAGE_DIR / filename
-        saved_path.write_bytes(data)
+        stored_key = store_file(
+            f"images/{filename}",
+            data,
+            IMAGE_MEDIA_TYPES[extension],
+        )
+        # Keep the existing DB path shape for compatibility with historical rows.
         relative_path = (Path("uploads") / "images" / filename).as_posix()
 
         image_message = ImageMessage(
@@ -361,8 +365,8 @@ async def send_image_message(
         }
     except HTTPException:
         db.rollback()
-        if saved_path and saved_path.exists():
-            saved_path.unlink()
+        if stored_key:
+            delete_file(stored_key)
         raise
     except Exception:
         db.rollback()
@@ -388,14 +392,15 @@ def get_image_message(image_message_id: int, current_user=Depends(get_current_us
             raise HTTPException(status_code=404, detail="Image message not found")
         if user.id not in (record.sender_id, record.receiver_id):
             raise HTTPException(status_code=403, detail="Access denied")
-        image_root = IMAGE_DIR.resolve()
-        image_path = (image_root / Path(record.image_path).name).resolve()
-        if not image_path.is_relative_to(image_root):
-            raise HTTPException(status_code=400, detail="Invalid image path")
-        if not image_path.is_file():
-            raise HTTPException(status_code=404, detail="Image file not found")
-        media_type = IMAGE_MEDIA_TYPES.get(image_path.suffix.lower(), "application/octet-stream")
-        return FileResponse(path=image_path, media_type=media_type)
+        try:
+            image_data = read_file(key_from_record_path(record.image_path))
+        except FileNotFoundError as exc:
+            raise HTTPException(status_code=404, detail="Image file not found") from exc
+        except StorageError as exc:
+            raise HTTPException(status_code=503, detail="Image storage is unavailable") from exc
+        extension = Path(record.image_path).suffix.lower()
+        media_type = IMAGE_MEDIA_TYPES.get(extension, "application/octet-stream")
+        return Response(content=image_data, media_type=media_type)
     finally:
         db.close()
 
