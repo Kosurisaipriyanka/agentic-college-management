@@ -10,6 +10,10 @@ from app.utils.auth_utils import require_role
 
 router=APIRouter(prefix="/hod/academics/courses",tags=["HOD Course Catalogue"])
 
+
+def normalize_course_code(value: str) -> str:
+    return value.strip().upper()
+
 class CourseCreate(BaseModel):
     course_code:str=Field(min_length=1,max_length=40)
     course_name:str=Field(min_length=1,max_length=240)
@@ -53,7 +57,7 @@ def list_courses(search:Optional[str]=None,include_archived:bool=False,actor=Dep
 def create_course(data:CourseCreate,actor=Depends(require_role("hod"))):
     db=SessionLocal()
     try:
-        normalized_code = data.course_code.strip().upper()
+        normalized_code = normalize_course_code(data.course_code)
         if db.query(AcademicCourse).filter(AcademicCourse.course_code == normalized_code).first():
             raise HTTPException(status_code=409, detail="Course code already exists.")
         user = db.query(User).filter(User.user_id == actor["user_id"]).first()
