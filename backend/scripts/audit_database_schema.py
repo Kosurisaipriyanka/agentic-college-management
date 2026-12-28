@@ -23,6 +23,9 @@ def audit_schema(database_engine=engine, metadata=Base.metadata):
     unexpected_indexes = {}
     missing_foreign_keys = {}
     unexpected_foreign_keys = {}
+    column_definition_differences = {}
+    primary_key_differences = {}
+    unique_constraint_differences = {}
 
     for table_name in sorted(expected_tables & actual_tables):
         expected_columns = {column.name for column in metadata.tables[table_name].columns}
@@ -33,6 +36,26 @@ def audit_schema(database_engine=engine, metadata=Base.metadata):
             missing_columns[table_name] = missing
         if unexpected:
             unexpected_columns[table_name] = unexpected
+
+        actual_column_map = {column["name"]: column for column in inspector.get_columns(table_name)}
+        column_differences = {}
+        for expected_column in metadata.tables[table_name].columns:
+            actual_column = actual_column_map.get(expected_column.name)
+            if actual_column is None:
+                continue
+            differences = []
+            expected_type = expected_column.type.compile(dialect=database_engine.dialect)
+            actual_type = actual_column["type"].compile(dialect=database_engine.dialect)
+            if expected_type.lower() != actual_type.lower():
+                differences.append(f"type: expected {expected_type}, actual {actual_type}")
+            if bool(expected_column.nullable) != bool(actual_column.get("nullable")):
+                differences.append(
+                    f"nullable: expected {expected_column.nullable}, actual {actual_column.get('nullable')}"
+                )
+            if differences:
+                column_differences[expected_column.name] = differences
+        if column_differences:
+            column_definition_differences[table_name] = column_differences
 
         expected_index_signatures = {
             (index.name, tuple(column.name for column in index.columns), bool(index.unique))
@@ -75,6 +98,28 @@ def audit_schema(database_engine=engine, metadata=Base.metadata):
         if unexpected_fk:
             unexpected_foreign_keys[table_name] = [str(item) for item in unexpected_fk]
 
+        expected_pk = tuple(column.name for column in metadata.tables[table_name].primary_key.columns)
+        actual_pk = tuple((inspector.get_pk_constraint(table_name).get("constrained_columns") or ()))
+        if expected_pk != actual_pk:
+            primary_key_differences[table_name] = {
+                "expected": expected_pk, "actual": actual_pk
+            }
+
+        expected_unique = {
+            (constraint.name, tuple(column.name for column in constraint.columns))
+            for constraint in metadata.tables[table_name].constraints
+            if constraint.__class__.__name__ == "UniqueConstraint"
+        }
+        actual_unique = {
+            (constraint.get("name"), tuple(constraint.get("column_names") or ()))
+            for constraint in inspector.get_unique_constraints(table_name)
+        }
+        if expected_unique != actual_unique:
+            unique_constraint_differences[table_name] = {
+                "expected": sorted(expected_unique, key=str),
+                "actual": sorted(actual_unique, key=str),
+            }
+
     return {
         "missing_tables": missing_tables,
         "unexpected_tables": unexpected_tables,
@@ -84,6 +129,9 @@ def audit_schema(database_engine=engine, metadata=Base.metadata):
         "unexpected_indexes": unexpected_indexes,
         "missing_foreign_keys": missing_foreign_keys,
         "unexpected_foreign_keys": unexpected_foreign_keys,
+        "column_definition_differences": column_definition_differences,
+        "primary_key_differences": primary_key_differences,
+        "unique_constraint_differences": unique_constraint_differences,
     }
 
 
