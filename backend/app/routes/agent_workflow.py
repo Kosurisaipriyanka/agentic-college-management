@@ -17,6 +17,7 @@ from app.models.student_counsellor_assignment import StudentCounsellorAssignment
 from app.agents.attendance_agent import build_attendance_summary, draft_parent_message
 from app.agents.orchestrator_agent import orchestrate_student_question
 from app.agents.student_risk_agent import assess_student_risk
+from app.agents.department_reporting_agent import build_department_report
 from app.utils.auth_utils import get_current_user
 
 router = APIRouter(prefix="/agent", tags=["Agentic Attendance Workflow"])
@@ -255,3 +256,23 @@ def student_risk_overview(actor=Depends(get_current_user), db: Session = Depends
         "students": results,
         "note": "Review signals with source records. This endpoint does not make eligibility, detention, backlog, or other academic decisions.",
     }
+
+
+
+@router.get("/reports/department")
+def department_report(actor=Depends(get_current_user), db: Session = Depends(get_db)):
+    """HOD-only descriptive report from explainable student risk signals."""
+    if actor.get("role") != "hod":
+        raise HTTPException(status_code=403, detail="Only HOD can view department reports")
+    students = db.query(Student).filter(
+        Student.department.in_(["IoT", "Internet of Things"])
+    ).order_by(Student.year, Student.student_id).all()
+    rows = []
+    for student in students:
+        item = assess_student_risk(db, student)
+        item["year"] = student.year
+        rows.append(item)
+    report = build_department_report(rows)
+    report["department"] = "Internet of Things"
+    report["generated_from"] = "persisted academic and attendance records"
+    return report
