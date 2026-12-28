@@ -147,3 +147,38 @@ When `AUTO_CREATE_TABLES=true`, the application calls `Base.metadata.create_all(
 
 ### Production schema startup guard
 Set `APP_ENV=production` and `AUTO_CREATE_TABLES=false` in the hosting environment. The API now refuses to start in production if automatic table creation is enabled. This prevents a production release from silently using `Base.metadata.create_all()` instead of reviewed migrations. For local development, use `APP_ENV=development` and `AUTO_CREATE_TABLES=true`.
+
+
+## Production deployment checklist
+
+Docker is an optional packaging method; it is not required to run the FastAPI backend. For a container deployment, the repository includes `backend/Dockerfile` and the root `docker-compose.yml`. For a platform that runs Python directly, use the same environment settings and start command below.
+
+Before exposing the API publicly:
+
+1. Provision a persistent database and persistent uploaded-file storage. Do not rely on the container filesystem for either.
+2. Set `APP_ENV=production` and `AUTO_CREATE_TABLES=false`. Apply only reviewed Alembic migrations after a verified backup. Do not rely on startup `create_all()` in production.
+3. Set `JWT_SECRET_KEY` to a unique, randomly generated value of at least 32 characters. Do not reuse the example secret or commit the real value.
+4. Set `DATABASE_URL` to the actual persistent production database. The included Compose file currently selects SQLite in a named volume; this is a small-installation option, not a substitute for a managed database or tested backup strategy.
+5. Set `CORS_ALLOWED_ORIGINS` to exact trusted web origins. Native mobile clients do not require browser CORS.
+6. Terminate HTTPS at the hosting platform or a trusted reverse proxy. Do not expose a production login endpoint over plain HTTP.
+7. Verify `/health/live` and `/health`, then test login and role-scoped access with non-production accounts.
+8. Confirm backup and restore procedures for both database records and uploaded media. Store encrypted backups away from the application host.
+9. Keep optional Ollama and Whisper dependencies disabled unless the deployment has enough memory, CPU and persistent model storage. The core API must not depend on an LLM being available.
+
+Example environment (set through the hosting provider's secret/configuration panel, not committed to Git):
+
+```text
+APP_ENV=production
+AUTO_CREATE_TABLES=false
+JWT_SECRET_KEY=<unique-random-secret-at-least-32-characters>
+DATABASE_URL=<persistent-production-database-url>
+CORS_ALLOWED_ORIGINS=https://your-frontend-domain.example
+```
+
+Start command for a Python-hosting platform, executed from the `backend` directory:
+
+```bash
+uvicorn app.main:app --host 0.0.0.0 --port $PORT
+```
+
+The hosting provider must supply a persistent database, durable uploaded-file storage, HTTPS and environment variables. Confirm its current free-tier limits before choosing it; free hosting may sleep, impose usage limits, or remove ephemeral files.
