@@ -28,6 +28,16 @@ A role-based college management application for the IoT department, built with a
 - Audited backlog/detention history and academic-category change history.
 - Degree-credit progress display and HOD updates for verified Regular and Honors records.
 
+### Agentic AI capabilities
+- Attendance agent calculates attendance from attended/conducted class counts and prepares parent-message drafts for staff review.
+- Student-support assistant answers attendance, verified-credit, academic-record, and profile questions from persisted records.
+- Course tutor finds registered courses and displays available assessment records; it does not invent syllabus or grading information.
+- Student risk agent reports explainable attendance and verified active-backlog signals, and flags unverified credit progress.
+- Department reporting agent aggregates attendance categories, verified backlog records, and credit-verification status by study year.
+- Deterministic orchestrator routes student-support questions to the relevant support capability.
+- HOD-only risk and department-report endpoints are protected by role checks. Student record access is scoped to the student, linked parent, assigned counsellor, or HOD for IoT records.
+- These initial agents are deterministic and database-grounded; they do not require paid LLM APIs. Risk signals and reports are review aids, not automated decisions.
+
 ## Data integrity and limitations
 - Missing or unverified values are not guessed. Official result evidence is kept distinct from marks, registrations, backlogs, and eligibility decisions.
 - A mismatch in registration/result reconciliation is a review item, not proof of a backlog or failed course.
