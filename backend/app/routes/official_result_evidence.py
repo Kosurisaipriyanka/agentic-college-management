@@ -97,6 +97,8 @@ def _parse_csv(filename, raw):
                 "obtained_credits_total": obtained, "source_row": row_number,
             })
         rows.extend(student_courses)
+    if not rows and not errors:
+        raise ValueError("The result CSV contains no course result records.")
     return rows, errors, len(course_columns)
 
 
