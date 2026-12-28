@@ -1,6 +1,6 @@
 import os
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from app.database import Base, engine
 
@@ -35,6 +35,7 @@ from app.routes.roster_import import router as roster_import_router
 from app.routes.counsellor_mapping_import import router as counsellor_mapping_import_router
 from app.routes.master_import_preview import router as master_import_preview_router
 from app.services import academic_category_service
+from app.services.health_service import database_is_ready
 import app.models
 
 # Create missing tables at startup. Existing tables are not dropped or migrated.
@@ -87,6 +88,13 @@ def root():
     return {"message": "Agentic College Management API is running"}
 
 
+@app.get("/health/live")
+def liveness():
+    return {"status": "alive"}
+
+
 @app.get("/health")
 def health():
-    return {"status": "healthy"}
+    if not database_is_ready(engine):
+        raise HTTPException(status_code=503, detail="Database is not ready")
+    return {"status": "healthy", "database": "connected"}
