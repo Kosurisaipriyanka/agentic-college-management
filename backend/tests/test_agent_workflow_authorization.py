@@ -184,3 +184,20 @@ def test_hod_cannot_access_other_department_agent_record():
             {"role": "hod", "user_id": "HOD"},
         )
     assert exc.value.status_code == 403
+
+
+
+def test_hod_only_agent_report_guard_rejects_non_hod_roles():
+    from app.routes.agent_workflow import require_hod_actor
+
+    for role in ("student", "parent", "counsellor"):
+        with pytest.raises(HTTPException) as exc:
+            require_hod_actor({"role": role, "user_id": "USER"})
+        assert exc.value.status_code == 403
+
+
+def test_hod_only_agent_report_guard_accepts_hod():
+    from app.routes.agent_workflow import require_hod_actor
+
+    actor = {"role": "hod", "user_id": "HOD"}
+    assert require_hod_actor(actor) is actor
