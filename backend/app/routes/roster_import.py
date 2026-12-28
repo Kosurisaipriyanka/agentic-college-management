@@ -40,6 +40,14 @@ async def read_spreadsheet(file: UploadFile):
     return filename, df
 
 
+def validate_roster_dataframe(df, required_columns, label):
+    missing = sorted(set(required_columns) - set(df.columns))
+    if missing:
+        raise ValueError("Missing required columns: " + ", ".join(missing))
+    if df.empty:
+        raise ValueError(f"{label} worksheet contains no data rows")
+
+
 def normalize_id(value):
     if pd.isna(value):
         return ""
@@ -50,10 +58,10 @@ def normalize_id(value):
 @router.post("/import-students")
 async def import_student_roster(file: UploadFile = File(...), current_user=Depends(require_role("hod"))):
     filename, df = await read_spreadsheet(file)
-    required = {"student_uni_id", "name", "year"}
-    missing = sorted(required - set(df.columns))
-    if missing:
-        raise HTTPException(status_code=400, detail={"message": "Missing required columns", "missing_columns": missing})
+    try:
+        validate_roster_dataframe(df, {"student_uni_id", "name", "year"}, "Student roster")
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
     db = SessionLocal()
     created, skipped, errors = 0, 0, []
     seen = set()
@@ -122,10 +130,10 @@ async def import_student_roster(file: UploadFile = File(...), current_user=Depen
 @router.post("/import-subjects")
 async def import_subject_roster(file: UploadFile = File(...), current_user=Depends(require_role("hod"))):
     filename, df = await read_spreadsheet(file)
-    required = {"coursecode", "course_name", "year"}
-    missing = sorted(required - set(df.columns))
-    if missing:
-        raise HTTPException(status_code=400, detail={"message": "Missing required columns", "missing_columns": missing})
+    try:
+        validate_roster_dataframe(df, {"coursecode", "course_name", "year"}, "Subject roster")
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
     db = SessionLocal()
     created, updated, skipped, errors = 0, 0, 0, []
     seen = set()
