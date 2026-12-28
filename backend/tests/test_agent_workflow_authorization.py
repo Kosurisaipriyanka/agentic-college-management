@@ -138,3 +138,49 @@ def test_unassigned_counsellor_cannot_review_agent_message_drafts():
             db, student, {"role": "counsellor", "user_id": "COUNSELLOR"}
         )
     assert exc.value.status_code == 403
+
+
+
+def test_student_can_access_only_own_agent_record():
+    student = make_student()
+    db = FakeDB({
+        Student: student,
+        User: SimpleNamespace(id=student.user_id),
+    })
+    assert authorized_student(
+        db, student.student_id, {"role": "student", "user_id": "STUDENT"}
+    ) is student
+
+
+def test_student_cannot_access_another_students_agent_record():
+    student = make_student()
+    db = FakeDB({
+        Student: student,
+        User: SimpleNamespace(id=999),
+    })
+    with pytest.raises(HTTPException) as exc:
+        authorized_student(
+            db, student.student_id, {"role": "student", "user_id": "OTHER"}
+        )
+    assert exc.value.status_code == 403
+
+
+def test_hod_can_access_iot_agent_record():
+    student = make_student()
+    assert authorized_student(
+        FakeDB({Student: student}),
+        student.student_id,
+        {"role": "hod", "user_id": "HOD"},
+    ) is student
+
+
+def test_hod_cannot_access_other_department_agent_record():
+    student = make_student()
+    student.department = "CSE"
+    with pytest.raises(HTTPException) as exc:
+        authorized_student(
+            FakeDB({Student: student}),
+            student.student_id,
+            {"role": "hod", "user_id": "HOD"},
+        )
+    assert exc.value.status_code == 403
