@@ -9,7 +9,7 @@ from app.models.parent import Parent
 from app.models.parent_student_link import ParentStudentLink
 from app.models.counsellor import Counsellor
 from app.models.student_counsellor_assignment import StudentCounsellorAssignment
-from app.routes.agent_workflow import authorized_student
+from app.routes.agent_workflow import authorized_student, require_staff_for_student
 
 
 class FakeQuery:
@@ -92,4 +92,49 @@ def test_unassigned_counsellor_cannot_access_student_in_agent_workflow():
 
     with pytest.raises(HTTPException) as exc:
         authorized_student(db, student.student_id, {"role": "counsellor", "user_id": "COUNSELLOR"})
+    assert exc.value.status_code == 403
+
+
+
+def test_parent_cannot_review_agent_message_drafts():
+    student = make_student()
+    with pytest.raises(HTTPException) as exc:
+        require_staff_for_student(
+            FakeDB({Student: student}),
+            student,
+            {"role": "parent", "user_id": "PARENT"},
+        )
+    assert exc.value.status_code == 403
+
+
+def test_assigned_counsellor_can_review_agent_message_drafts():
+    student = make_student()
+    reviewer = SimpleNamespace(id=400)
+    counsellor = SimpleNamespace(id=40, user_id=400)
+    assignment = SimpleNamespace(student_id=student.id, counsellor_id=40)
+    db = FakeDB({
+        Student: student,
+        User: reviewer,
+        Counsellor: counsellor,
+        StudentCounsellorAssignment: assignment,
+    })
+
+    assert require_staff_for_student(
+        db, student, {"role": "counsellor", "user_id": "COUNSELLOR"}
+    ) is reviewer
+
+
+def test_unassigned_counsellor_cannot_review_agent_message_drafts():
+    student = make_student()
+    db = FakeDB({
+        Student: student,
+        User: SimpleNamespace(id=400),
+        Counsellor: SimpleNamespace(id=40, user_id=400),
+        StudentCounsellorAssignment: None,
+    })
+
+    with pytest.raises(HTTPException) as exc:
+        require_staff_for_student(
+            db, student, {"role": "counsellor", "user_id": "COUNSELLOR"}
+        )
     assert exc.value.status_code == 403
