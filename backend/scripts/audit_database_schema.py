@@ -19,6 +19,10 @@ def audit_schema(database_engine=engine, metadata=Base.metadata):
     unexpected_tables = sorted(actual_tables - expected_tables)
     missing_columns = {}
     unexpected_columns = {}
+    missing_indexes = {}
+    unexpected_indexes = {}
+    missing_foreign_keys = {}
+    unexpected_foreign_keys = {}
 
     for table_name in sorted(expected_tables & actual_tables):
         expected_columns = {column.name for column in metadata.tables[table_name].columns}
@@ -30,11 +34,56 @@ def audit_schema(database_engine=engine, metadata=Base.metadata):
         if unexpected:
             unexpected_columns[table_name] = unexpected
 
+        expected_index_signatures = {
+            (index.name, tuple(column.name for column in index.columns), bool(index.unique))
+            for index in metadata.tables[table_name].indexes
+        }
+        actual_index_signatures = {
+            (index.get("name"), tuple(index.get("column_names") or ()), bool(index.get("unique")))
+            for index in inspector.get_indexes(table_name)
+        }
+        missing_idx = sorted(expected_index_signatures - actual_index_signatures, key=str)
+        unexpected_idx = sorted(actual_index_signatures - expected_index_signatures, key=str)
+        if missing_idx:
+            missing_indexes[table_name] = [str(item) for item in missing_idx]
+        if unexpected_idx:
+            unexpected_indexes[table_name] = [str(item) for item in unexpected_idx]
+
+        def fk_signature(foreign_key):
+            return (
+                tuple(foreign_key.get("constrained_columns") or ()),
+                foreign_key.get("referred_table"),
+                tuple(foreign_key.get("referred_columns") or ()),
+            )
+
+        expected_fks = {
+            (
+                tuple(foreign_key.parent.name for foreign_key in constraint.elements),
+                constraint.elements[0].column.table.name,
+                tuple(foreign_key.column.name for foreign_key in constraint.elements),
+            )
+            for constraint in metadata.tables[table_name].foreign_key_constraints
+        }
+        actual_fks = {
+            fk_signature(foreign_key)
+            for foreign_key in inspector.get_foreign_keys(table_name)
+        }
+        missing_fk = sorted(expected_fks - actual_fks, key=str)
+        unexpected_fk = sorted(actual_fks - expected_fks, key=str)
+        if missing_fk:
+            missing_foreign_keys[table_name] = [str(item) for item in missing_fk]
+        if unexpected_fk:
+            unexpected_foreign_keys[table_name] = [str(item) for item in unexpected_fk]
+
     return {
         "missing_tables": missing_tables,
         "unexpected_tables": unexpected_tables,
         "missing_columns": missing_columns,
         "unexpected_columns": unexpected_columns,
+        "missing_indexes": missing_indexes,
+        "unexpected_indexes": unexpected_indexes,
+        "missing_foreign_keys": missing_foreign_keys,
+        "unexpected_foreign_keys": unexpected_foreign_keys,
     }
 
 
