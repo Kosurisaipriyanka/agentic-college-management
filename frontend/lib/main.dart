@@ -994,11 +994,11 @@ class _DashboardPageState extends State<DashboardPage> {
         ? rawSubjectRisks.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList()
         : <Map<String, dynamic>>[];
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      sectionHeading('Students needing attention', 'Students with at least one verified subject below 85%', Icons.warning_amber_rounded),
+      sectionHeading('Students needing attention', 'Students with at least one valid subject at or below 85%', Icons.warning_amber_rounded),
       Card(child: Padding(
         padding: const EdgeInsets.all(12),
         child: risks.isEmpty
-          ? const Text('No students currently have a subject below 85% based on imported attendance.')
+          ? const Text('No students currently have a valid subject at or below 85% based on imported attendance.')
           : Column(children: risks.map((s) {
               final name = (s['name'] ?? 'Student').toString();
               final id = (s['student_id'] ?? '').toString();
@@ -1013,7 +1013,7 @@ class _DashboardPageState extends State<DashboardPage> {
             }).toList()),
       )),
       if (subjectRisks.isNotEmpty) ...[
-        sectionHeading('Subject-level alerts', 'Subjects below 85% attendance', Icons.menu_book_outlined),
+        sectionHeading('Subject-level alerts', 'Subjects at or below 85% attendance', Icons.menu_book_outlined),
         Card(child: Padding(
           padding: const EdgeInsets.all(12),
           child: Column(children: subjectRisks.map((s) {
