@@ -87,3 +87,24 @@ def test_dot_only_key_is_rejected():
 
 def test_windows_style_legacy_path_maps_to_private_object_key():
     assert file_storage.key_from_record_path(r"uploads\\images\\abc.png") == "images/abc.png"
+
+
+def test_supabase_network_errors_are_reported_as_storage_errors(monkeypatch):
+    monkeypatch.setenv("STORAGE_BACKEND", "supabase")
+    monkeypatch.setenv("SUPABASE_URL", "https://project.supabase.co")
+    monkeypatch.setenv("SUPABASE_SERVICE_ROLE_KEY", "test-service-role-key")
+
+    def fail_request(*_args, **_kwargs):
+        raise file_storage.requests.Timeout("timed out")
+
+    monkeypatch.setattr(file_storage.requests, "post", fail_request)
+    with pytest.raises(file_storage.StorageError, match="upload request failed"):
+        file_storage.store_file("images/a.png", b"image", "image/png")
+
+    monkeypatch.setattr(file_storage.requests, "get", fail_request)
+    with pytest.raises(file_storage.StorageError, match="download request failed"):
+        file_storage.read_file("images/a.png")
+
+    monkeypatch.setattr(file_storage.requests, "delete", fail_request)
+    with pytest.raises(file_storage.StorageError, match="delete request failed"):
+        file_storage.delete_file("images/a.png")
