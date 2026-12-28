@@ -10,6 +10,7 @@ from app.models.student import Student
 from app.models.user import User
 from app.models.counsellor import Counsellor
 from app.models.parent import Parent
+from app.models.parent_student_link import ParentStudentLink
 from app.models.message import Message
 from app.models.agent_message_draft import AgentMessageDraft
 from app.models.student_counsellor_assignment import StudentCounsellorAssignment
@@ -40,13 +41,20 @@ def authorized_student(db: Session, registration_number: str, actor: dict):
         if student.department.strip().lower() in {"iot", "internet of things"}:
             return student
         raise HTTPException(status_code=403, detail="Only IoT student records are available")
-    if role == "student" and student.student_id == uid:
-        return student
     actor_user = db.query(User).filter(User.user_id == uid).first()
+    if role == "student" and actor_user and student.user_id == actor_user.id:
+        return student
     if role == "parent" and actor_user:
         parent = db.query(Parent).filter(Parent.user_id == actor_user.id).first()
-        if parent and parent.student_id == student.id:
-            return student
+        if parent:
+            if parent.student_id == student.id:
+                return student
+            linked = db.query(ParentStudentLink).filter(
+                ParentStudentLink.parent_id == parent.id,
+                ParentStudentLink.student_id == student.id
+            ).first()
+            if linked:
+                return student
     if role == "counsellor" and actor_user:
         counsellor = db.query(Counsellor).filter(Counsellor.user_id == actor_user.id).first()
         if counsellor:
