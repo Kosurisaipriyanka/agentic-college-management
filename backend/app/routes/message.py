@@ -389,8 +389,10 @@ def get_image_message(image_message_id: int, current_user=Depends(get_current_us
         if not image_path.is_file():
             raise HTTPException(status_code=404, detail="Image file not found")
         media_type = {
-    ".png": lambda data: data.startswith(bytes.fromhex("89504e470d0a1a0a")),
-    ".jpeg": lambda data: data.startswith(bytes.fromhex("ffd8ff")),
+            ".png": "image/png",
+            ".jpg": "image/jpeg",
+            ".jpeg": "image/jpeg",
+            ".webp": "image/webp",
         }.get(image_path.suffix.lower(), "application/octet-stream")
         return FileResponse(path=image_path, media_type=media_type)
     finally:
