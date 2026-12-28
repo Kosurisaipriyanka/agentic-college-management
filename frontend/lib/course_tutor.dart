@@ -92,13 +92,13 @@ class _CourseTutorWidgetState extends State<CourseTutorWidget> {
             return ExpansionTile(
               tilePadding: EdgeInsets.zero,
               title: Text((course['course_name'] ?? course['course_code'] ?? 'Course').toString()),
-              subtitle: Text('Code: \${course['course_code'] ?? '-'} · Semester: \${course['semester'] ?? '-'}'),
+              subtitle: Text('Code: ${course['course_code'] ?? '-'} · Semester: ${course['semester'] ?? '-'}'),
               children: assessments.isEmpty
                 ? [const ListTile(title: Text('No assessment marks recorded.'))]
                 : assessments.map((item) => ListTile(
                     dense: true,
                     title: Text((item['assessment_name'] ?? 'Assessment').toString()),
-                    subtitle: Text('Marks: \${item['marks_obtained'] ?? '—'} / \${item['maximum_marks'] ?? '—'} · Grade: \${item['grade'] ?? '—'}'),
+                    subtitle: Text('Marks: ${item['marks_obtained'] ?? '—'} / ${item['maximum_marks'] ?? '—'} · Grade: ${item['grade'] ?? '—'}'),
                   )).toList(),
             );
           }),
