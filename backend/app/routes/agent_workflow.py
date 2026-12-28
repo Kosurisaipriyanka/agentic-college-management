@@ -81,6 +81,13 @@ def authorized_student(db: Session, registration_number: str, actor: dict):
     raise HTTPException(status_code=403, detail="Access denied")
 
 
+
+
+def require_hod_actor(actor: dict):
+    if actor.get("role") != "hod":
+        raise HTTPException(status_code=403, detail="Only HOD can access this department view")
+    return actor
+
 def require_staff_for_student(db: Session, student: Student, actor: dict):
     if actor["role"] not in {"hod", "counsellor"}:
         raise HTTPException(status_code=403, detail="Only HOD or counsellor can review parent-message drafts")
@@ -243,8 +250,7 @@ def ask_student_support(
 @router.get("/risk/overview")
 def student_risk_overview(actor=Depends(get_current_user), db: Session = Depends(get_db)):
     """HOD-only overview of explainable attendance, verified backlog and credit signals."""
-    if actor.get("role") != "hod":
-        raise HTTPException(status_code=403, detail="Only HOD can view department risk signals")
+    require_hod_actor(actor)
     students = db.query(Student).filter(
         Student.department.in_(["IoT", "Internet of Things"])
     ).order_by(Student.student_id).all()
@@ -268,8 +274,7 @@ def student_risk_overview(actor=Depends(get_current_user), db: Session = Depends
 @router.get("/reports/department")
 def department_report(actor=Depends(get_current_user), db: Session = Depends(get_db)):
     """HOD-only descriptive report from explainable student risk signals."""
-    if actor.get("role") != "hod":
-        raise HTTPException(status_code=403, detail="Only HOD can view department reports")
+    require_hod_actor(actor)
     students = db.query(Student).filter(
         Student.department.in_(["IoT", "Internet of Things"])
     ).order_by(Student.year, Student.student_id).all()
