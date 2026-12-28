@@ -1,14 +1,4 @@
-from app.routes.message import IMAGE_SIGNATURES
-from pathlib import Path
-
-
-def image_media_type(extension):
-    return {
-        '.png': 'image/png',
-        '.jpg': 'image/jpeg',
-        '.jpeg': 'image/jpeg',
-        '.webp': 'image/webp',
-    }.get(extension.lower(), 'application/octet-stream')
+from app.routes.message import IMAGE_SIGNATURES, IMAGE_MEDIA_TYPES
 
 
 def test_png_signature_is_checked():
@@ -27,8 +17,8 @@ def test_webp_signature_is_checked():
 
 
 def test_supported_image_extensions_have_correct_mime_types():
-    assert image_media_type(".png") == "image/png"
-    assert image_media_type(".jpg") == "image/jpeg"
-    assert image_media_type(".jpeg") == "image/jpeg"
-    assert image_media_type(".webp") == "image/webp"
-    assert image_media_type(".unknown") == "application/octet-stream"
+    assert IMAGE_MEDIA_TYPES[".png"] == "image/png"
+    assert IMAGE_MEDIA_TYPES[".jpg"] == "image/jpeg"
+    assert IMAGE_MEDIA_TYPES[".jpeg"] == "image/jpeg"
+    assert IMAGE_MEDIA_TYPES[".webp"] == "image/webp"
+    assert IMAGE_MEDIA_TYPES.get(".unknown", "application/octet-stream") == "application/octet-stream"
