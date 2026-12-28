@@ -34,7 +34,10 @@ def restore_database(backup_path: Path, target_path: Path) -> Path:
             with sqlite3.connect(str(temp_path)) as target:
                 source.backup(target)
         verify_sqlite_backup(temp_path)
-        os.replace(temp_path, target_path)
+        # Atomic no-clobber install: unlike os.replace(), os.link() fails if a
+        # target appeared after the earlier existence check.
+        os.link(temp_path, target_path)
+        temp_path.unlink()
     finally:
         if temp_path.exists():
             temp_path.unlink()
