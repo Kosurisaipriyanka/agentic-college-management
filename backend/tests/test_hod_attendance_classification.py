@@ -42,3 +42,13 @@ def test_risk_is_based_on_any_subject_below_85_not_overall_average():
 def test_risk_threshold_does_not_round_before_comparison():
     assert has_subject_below_threshold([record(84.999)], threshold=85)
     assert not has_subject_below_threshold([record(85.0)], threshold=85)
+
+def test_parent_and_student_status_match_hod_threshold_boundaries():
+    from app.routes.parent import get_status as parent_status
+    from app.routes.student import get_status as student_status
+
+    for status in (parent_status, student_status):
+        assert status(74.99) == "ALERT"
+        assert status(75) == "NEEDS ATTENTION"
+        assert status(85) == "NEEDS ATTENTION"
+        assert status(85.01) == "GOOD"
