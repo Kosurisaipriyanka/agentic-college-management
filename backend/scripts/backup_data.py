@@ -29,7 +29,7 @@ def create_backup(output_dir: Path, database_url: str, uploads_dir: Path) -> tup
     if not source.is_file():
         raise FileNotFoundError(f"SQLite database not found: {source}")
     output_dir.mkdir(parents=True, exist_ok=True)
-    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
     database_backup = output_dir / f"college-{stamp}.sqlite3"
 
     # sqlite3 backup API safely copies a live database, unlike a raw file copy.
@@ -37,13 +37,35 @@ def create_backup(output_dir: Path, database_url: str, uploads_dir: Path) -> tup
         with sqlite3.connect(str(database_backup)) as backup_connection:
             source_connection.backup(backup_connection)
 
+    verify_sqlite_backup(database_backup)
+
     media_backup = None
     if uploads_dir.exists() and any(uploads_dir.iterdir()):
         media_backup = output_dir / f"uploads-{stamp}.tar.gz"
         with tarfile.open(media_backup, "w:gz") as archive:
             archive.add(uploads_dir, arcname="uploads")
 
+    if media_backup is not None:
+        verify_media_backup(media_backup)
     return database_backup, media_backup
+
+
+def verify_sqlite_backup(backup_path: Path) -> None:
+    with sqlite3.connect(str(backup_path)) as connection:
+        result = connection.execute("PRAGMA integrity_check").fetchone()
+    if not result or result[0] != "ok":
+        raise RuntimeError(f"SQLite backup integrity check failed: {result}")
+
+
+def verify_media_backup(backup_path: Path) -> None:
+    with tarfile.open(backup_path, "r:gz") as archive:
+        members = archive.getmembers()
+        if not members:
+            raise RuntimeError("Uploaded-media backup archive is empty")
+        for member in members:
+            member_path = Path(member.name)
+            if member_path.is_absolute() or ".." in member_path.parts:
+                raise RuntimeError("Uploaded-media backup contains an unsafe archive path")
 
 
 def main():
