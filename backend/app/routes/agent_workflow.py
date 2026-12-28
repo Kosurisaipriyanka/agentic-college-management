@@ -52,7 +52,7 @@ def authorized_student(db: Session, registration_number: str, actor: dict):
         raise HTTPException(status_code=404, detail="Student not found")
     role, uid = actor["role"], actor["user_id"]
     if role == "hod":
-        if student.department.strip().lower() in {"iot", "internet of things"}:
+        if (student.department or "").strip().lower() in {"iot", "internet of things"}:
             return student
         raise HTTPException(status_code=403, detail="Only IoT student records are available")
     actor_user = db.query(User).filter(User.user_id == uid).first()
