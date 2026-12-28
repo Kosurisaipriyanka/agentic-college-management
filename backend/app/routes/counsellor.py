@@ -9,13 +9,16 @@ from app.models.attendance import Attendance
 from app.models.subject import Subject
 from app.models.credit_progress import CreditProgress
 from app.routes.credit_progress import credit_payload
+from app.routes.hod import attendance_percentage, calculate_overall_attendance
 from app.utils.auth_utils import require_role
 
 router = APIRouter(prefix="/counsellor", tags=["Counsellor Dashboard"])
 
 
-def get_status(percentage: float):
+def get_status(percentage: float | None):
     # Match the HOD, parent, and student dashboard boundaries.
+    if percentage is None:
+        return "NO DATA"
     if percentage > 85:
         return "GOOD"
     if percentage >= 75:
@@ -55,15 +58,14 @@ def counsellor_dashboard(current_user=Depends(require_role("counsellor"))):
             subjects = [{
                 "subject_code": subject.code,
                 "subject_name": subject.name,
-                "attendance_percentage": attendance.percentage,
+                "attendance_percentage": attendance_percentage(attendance),
                 "classes_attended": attendance.classes_attended,
                 "classes_conducted": attendance.classes_conducted,
-                "status": get_status(attendance.percentage)
+                "status": get_status(attendance_percentage(attendance))
             } for attendance, subject in records]
 
-            conducted = sum((attendance.classes_conducted or 0) for attendance, _ in records)
-            attended = sum((attendance.classes_attended or 0) for attendance, _ in records)
-            overall = (attended / conducted * 100) if conducted else 0.0
+            valid_records = [attendance for attendance, _ in records if attendance_percentage(attendance) is not None]
+            overall = calculate_overall_attendance(valid_records) if valid_records else None
             credit_record = db.query(CreditProgress).filter(
                 CreditProgress.student_id == student.id
             ).first()
@@ -72,7 +74,7 @@ def counsellor_dashboard(current_user=Depends(require_role("counsellor"))):
                 "credits": credit_payload(credit_record),
                 "name": student_user.name if student_user else "Unknown",
                 "year": student.year,
-                "overall_attendance": round(overall, 2),
+                "overall_attendance": round(overall, 2) if overall is not None else None,
                 "status": get_status(overall),
                 "subjects": subjects
             })
