@@ -16,7 +16,7 @@ class _HodAcademicOverviewState extends State<HodAcademicOverview>{
   @override void initState(){super.initState();load();}
   @override void dispose(){search.dispose();super.dispose();}
   Future<void> load() async{
-    setState(()=>{loading=true,error=''});
+    setState(() { loading = true; error = ''; });
     final params=<String,String>{'page':'$page','page_size':'20'};
     if(search.text.trim().isNotEmpty)params['search']=search.text.trim();
     if(category.isNotEmpty)params['category']=category;
