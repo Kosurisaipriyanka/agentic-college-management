@@ -12,6 +12,7 @@ import 'hod_attendance_management.dart';
 import 'agent_review.dart';
 import 'student_support.dart';
 import 'student_risk_signals.dart';
+import 'department_report.dart';
 import 'academic_dashboard.dart';
 import 'academic_import_panel.dart';
 import 'src_registration_import_panel.dart';
@@ -1132,6 +1133,7 @@ class _DashboardPageState extends State<DashboardPage> {
         if (widget.role == 'hod') const HodAttendanceManagement(),
         riskDetailsWidget(),
         if (widget.role == 'hod') const StudentRiskSignalsWidget(),
+        if (widget.role == 'hod') const DepartmentReportWidget(),
         if (data?['overall_attendance'] is num) Card(child: ListTile(
           leading: const Icon(Icons.fact_check, color: Color(0xFF2457C5)),
           title: const Text('Overall attendance', style: TextStyle(fontWeight: FontWeight.w700)),
