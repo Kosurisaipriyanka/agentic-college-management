@@ -33,7 +33,12 @@ def _parse(filename, raw):
         raise ValueError(f"Required sheet '{SHEET}' was not found.")
     ws = wb[SHEET]
     rows_iter = ws.iter_rows(values_only=True)
-    header = [str(v).strip() if v is not None else "" for v in next(rows_iter)]
+    try:
+        header_row = next(rows_iter)
+    except StopIteration:
+        wb.close()
+        raise ValueError(f"Required sheet '{SHEET}' is empty.")
+    header = [str(v).strip() if v is not None else "" for v in header_row]
     missing = [h for h in HEADERS if h not in header]
     if missing:
         wb.close()
@@ -62,7 +67,7 @@ def _parse(filename, raw):
             if credits <= 0 or float(item["Earned Credits"]) != credits:
                 raise ValueError()
             item["Earned Credits"] = credits
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, OverflowError):
             problems.append("Earned Credits must be a positive whole number.")
         if not item["Category Evidence"]:
             problems.append("Category evidence text is required.")
