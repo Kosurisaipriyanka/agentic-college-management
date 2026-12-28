@@ -37,10 +37,13 @@ from app.routes.master_import_preview import router as master_import_preview_rou
 from app.services import academic_category_service
 from app.services.health_service import database_is_ready
 from app.utils.deployment_config import parse_cors_origins
+from app.utils.startup_config import should_auto_create_tables
 import app.models
 
-# Create missing tables at startup. Existing tables are not dropped or migrated.
-Base.metadata.create_all(bind=engine)
+# Local development keeps legacy automatic table creation. Set AUTO_CREATE_TABLES=false in production
+# and apply reviewed Alembic migrations explicitly before deploying schema changes.
+if should_auto_create_tables(os.getenv("AUTO_CREATE_TABLES")):
+    Base.metadata.create_all(bind=engine)
 
 cors_origins = parse_cors_origins(os.getenv("CORS_ALLOWED_ORIGINS"))
 
