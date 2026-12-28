@@ -50,15 +50,16 @@ def authorized_student(db: Session, registration_number: str, actor: dict):
     student = db.query(Student).filter(Student.student_id == registration_number).first()
     if not student:
         raise HTTPException(status_code=404, detail="Student not found")
+    roles = set(actor.get("roles") or [actor["role"]])
     role, uid = actor["role"], actor["user_id"]
-    if role == "hod":
+    if "hod" in roles:
         if (student.department or "").strip().lower() in {"iot", "internet of things"}:
             return student
         raise HTTPException(status_code=403, detail="Only IoT student records are available")
     actor_user = db.query(User).filter(User.user_id == uid).first()
-    if role == "student" and actor_user and student.user_id == actor_user.id:
+    if "student" in roles and actor_user and student.user_id == actor_user.id:
         return student
-    if role == "parent" and actor_user:
+    if "parent" in roles and actor_user:
         parent = db.query(Parent).filter(Parent.user_id == actor_user.id).first()
         if parent:
             if parent.student_id == student.id:
@@ -69,7 +70,7 @@ def authorized_student(db: Session, registration_number: str, actor: dict):
             ).first()
             if linked:
                 return student
-    if role == "counsellor" and actor_user:
+    if "counsellor" in roles and actor_user:
         counsellor = db.query(Counsellor).filter(Counsellor.user_id == actor_user.id).first()
         if counsellor:
             assignment = db.query(StudentCounsellorAssignment).filter(
@@ -84,12 +85,14 @@ def authorized_student(db: Session, registration_number: str, actor: dict):
 
 
 def require_hod_actor(actor: dict):
-    if actor.get("role") != "hod":
+    roles = set(actor.get("roles") or [actor.get("role")])
+    if "hod" not in roles:
         raise HTTPException(status_code=403, detail="Only HOD can access this department view")
     return actor
 
 def require_staff_for_student(db: Session, student: Student, actor: dict):
-    if actor["role"] not in {"hod", "counsellor"}:
+    roles = set(actor.get("roles") or [actor["role"]])
+    if not roles.intersection({"hod", "counsellor"}):
         raise HTTPException(status_code=403, detail="Only HOD or counsellor can review parent-message drafts")
     authorized_student(db, student.student_id, actor)
     reviewer = db.query(User).filter(User.user_id == actor["user_id"]).first()
@@ -106,7 +109,8 @@ def attendance_summary(registration_number: str, actor=Depends(get_current_user)
 
 @router.post("/attendance/{registration_number}/draft-parent-message")
 def draft_message(registration_number: str, actor=Depends(get_current_user), db: Session = Depends(get_db)):
-    if actor["role"] not in {"hod", "counsellor"}:
+    roles = set(actor.get("roles") or [actor["role"]])
+    if not roles.intersection({"hod", "counsellor"}):
         raise HTTPException(status_code=403, detail="Only HOD or counsellor can draft parent messages")
     student = authorized_student(db, registration_number, actor)
     summary = build_attendance_summary(db, student)
@@ -139,7 +143,8 @@ def draft_message(registration_number: str, actor=Depends(get_current_user), db:
 
 @router.get("/drafts/pending")
 def pending_drafts(actor=Depends(get_current_user), db: Session = Depends(get_db)):
-    if actor["role"] not in {"hod", "counsellor"}:
+    roles = set(actor.get("roles") or [actor["role"]])
+    if not roles.intersection({"hod", "counsellor"}):
         raise HTTPException(status_code=403, detail="Only HOD or counsellor can view pending drafts")
     query = db.query(AgentMessageDraft, Student).join(
         Student, AgentMessageDraft.student_id == Student.id
