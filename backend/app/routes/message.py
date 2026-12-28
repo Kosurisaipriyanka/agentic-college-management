@@ -365,7 +365,10 @@ async def send_image_message(
     except HTTPException:
         db.rollback()
         if stored_key:
-            delete_file(stored_key)
+            try:
+                delete_file(stored_key)
+            except StorageError:
+                pass
         raise
     except Exception:
         db.rollback()
