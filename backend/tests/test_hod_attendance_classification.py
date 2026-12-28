@@ -144,3 +144,18 @@ def test_hod_risk_subject_count_includes_exactly_85_percent():
         if attendance_percentage(item) is not None and attendance_percentage(item) <= 85
     ]
     assert len(risk_subjects) == 2
+
+
+def test_hod_subject_risk_list_includes_exactly_85_percent():
+    from app.routes.hod import attendance_percentage
+
+    records = [
+        record(85, conducted=100, attended=85),
+        record(84, conducted=100, attended=84),
+        record(86, conducted=100, attended=86),
+    ]
+    risks = [
+        item for item in records
+        if (percentage := attendance_percentage(item)) is not None and percentage <= 85
+    ]
+    assert len(risks) == 2
