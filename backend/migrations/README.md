@@ -47,3 +47,21 @@ Run the backend test suite and inspect representative records before applying th
 - Never run `alembic downgrade` against production as a quick rollback. Restore from a verified backup or prepare a separately reviewed forward-fix migration.
 - Keep database backups and uploaded-media backups together, encrypted and stored outside the deployment host.
 - The default SQLite database is suitable for local development. Select and configure the production database deliberately; verify the effective `DATABASE_URL` before deploying.
+
+
+## Read-only schema inspection before baseline creation
+
+Before generating the first migration, inspect the exact database that will be migrated. From the `backend` directory, after activating the project virtual environment and confirming `DATABASE_URL` points to the intended database:
+
+```powershell
+python scripts/audit_database_schema.py
+```
+
+This command imports all ORM models and compares the live database against current model metadata. It reports missing/unexpected tables and columns, column type/nullability differences, indexes, foreign keys, primary keys and unique constraints. It is read-only.
+
+- Run it first against a disposable copy of the current SQLite database.
+- Save the complete output with the database backup.
+- Review every difference; do not assume a missing table means it is safe to create or an extra column is safe to drop.
+- Run it again against the empty PostgreSQL development database before applying the initial schema migration.
+- Do not paste connection URLs, passwords, JWT secrets, service-role keys or student records into chat or commit them to Git.
+- The schema audit is a comparison tool, not a migration generator and not proof that data can be migrated losslessly.
