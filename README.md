@@ -90,3 +90,7 @@ The API is exposed on port 8000. Compose persists SQLite data and uploaded files
 
 ## Validation
 GitHub Actions runs backend tests and Flutter analysis, tests, and a debug APK build for the configured development branches. A passing CI run validates those checks only; it does not mean the app has been deployed or approved for production.
+
+
+## Production Flutter build
+See `frontend/README.md` for the Android release build command, HTTPS backend configuration, persistent storage requirements, and deployment checklist. Build the APK only after the backend is deployed and its HTTPS health endpoint is reachable.
