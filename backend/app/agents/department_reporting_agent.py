@@ -1,6 +1,15 @@
 """Deterministic department report built from risk-agent evidence signals."""
 
 
+def _non_negative_count(value) -> int:
+    """Normalize a persisted count defensively; invalid values contribute zero."""
+    try:
+        parsed = int(value or 0)
+    except (TypeError, ValueError, OverflowError):
+        return 0
+    return parsed if parsed >= 0 else 0
+
+
 def build_department_report(student_risk_rows: list[dict]) -> dict:
     """Aggregate supplied student evidence; do not create scores or academic decisions."""
     by_year = {}
@@ -34,7 +43,7 @@ def build_department_report(student_risk_rows: list[dict]) -> dict:
         }[status]
         year[year_key_field] += 1
 
-        backlog_count = int(row.get("verified_active_backlog_count") or 0)
+        backlog_count = _non_negative_count(row.get("verified_active_backlog_count"))
         backlog_records += backlog_count
         if backlog_count:
             backlog_students += 1
