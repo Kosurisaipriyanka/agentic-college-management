@@ -34,3 +34,14 @@ def test_roster_import_rejects_worksheet_with_only_blank_rows():
     ])
     with pytest.raises(ValueError, match="no data rows"):
         validate_roster_dataframe(frame, {"student_uni_id", "name", "year"}, "Student roster")
+
+
+
+def test_roster_import_rejects_whitespace_only_rows():
+    frame = pd.DataFrame([{
+        "student_uni_id": " ",
+        "name": "   ",
+        "year": "",
+    }])
+    with pytest.raises(ValueError, match="no data rows"):
+        validate_roster_dataframe(frame, {"student_uni_id", "name", "year"}, "Student roster")
