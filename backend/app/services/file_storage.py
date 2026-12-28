@@ -128,7 +128,7 @@ def delete_file(key: str) -> None:
 
 def key_from_record_path(path: str) -> str:
     """Convert historical DB paths (uploads/images/...) to private object keys."""
-    normalized = str(path or "").replace("\\\\", "/")
+    normalized = str(path or "").replace("\\", "/")
     if normalized.startswith("uploads/"):
         normalized = normalized[len("uploads/"):]
     return _safe_key(normalized)
