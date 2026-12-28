@@ -45,7 +45,7 @@ def _supabase_config():
     return base_url, service_key, bucket
 
 
-def store_file(key: str, data: bytes, content_type: str) -> str:
+def store_file(key: str, data: bytes, content_type: str, *, upsert: bool = False) -> str:
     """Store bytes and return the private object key."""
     safe_key = _safe_key(key)
     if not isinstance(data, bytes) or not data:
@@ -69,7 +69,7 @@ def store_file(key: str, data: bytes, content_type: str) -> str:
                 "Authorization": f"Bearer {service_key}",
                 "apikey": service_key,
                 "Content-Type": content_type or "application/octet-stream",
-                "x-upsert": "false",
+                "x-upsert": "true" if upsert else "false",
             },
             data=data,
             timeout=30,
