@@ -62,3 +62,25 @@ def test_department_report_ignores_invalid_backlog_counts():
     ])
     assert report["verified_active_backlog_students"] == 0
     assert report["verified_active_backlog_records"] == 0
+
+
+def test_department_report_handles_missing_or_malformed_optional_evidence():
+    report = build_department_report([
+        {
+            "year": 3,
+            "attendance_status": "NO DATA",
+            "verified_active_backlog_count": None,
+            "credit_progress": "not-a-dictionary",
+            "signals": "not-a-list",
+        },
+        {
+            "year": 3,
+            "attendance_status": "GOOD",
+            "verified_active_backlog_count": 0,
+            "credit_progress": None,
+            "signals": None,
+        },
+    ])
+    assert report["total_students"] == 2
+    assert report["credit_progress_pending_verification"] == 2
+    assert report["students_with_signals"] == 0
