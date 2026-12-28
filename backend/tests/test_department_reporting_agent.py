@@ -41,3 +41,24 @@ def test_department_report_handles_empty_department():
     assert report["total_students"] == 0
     assert report["students_with_signals"] == 0
     assert report["verified_active_backlog_records"] == 0
+
+
+def test_department_report_ignores_invalid_backlog_counts():
+    report = build_department_report([
+        {
+            "year": 1,
+            "attendance_status": "GOOD",
+            "verified_active_backlog_count": "not-a-number",
+            "credit_progress": {"status": "VERIFIED"},
+            "signals": [],
+        },
+        {
+            "year": 1,
+            "attendance_status": "GOOD",
+            "verified_active_backlog_count": -4,
+            "credit_progress": {"status": "VERIFIED"},
+            "signals": [],
+        },
+    ])
+    assert report["verified_active_backlog_students"] == 0
+    assert report["verified_active_backlog_records"] == 0
