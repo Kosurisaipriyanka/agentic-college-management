@@ -94,7 +94,9 @@ The application currently still calls `Base.metadata.create_all()` at startup fo
 - The Docker image runs the API as an unprivileged `appuser`; the Compose SQLite database and uploads use persistent named volumes.
 - `Base.metadata.create_all()` creates missing tables but does not safely alter existing tables or migrate data. It is not a migration system. Back up the database before model changes; production schema changes need reviewed, versioned migrations before rollout.
 - For production, use a managed database with automated backups where possible. If SQLite is retained for a small single-instance deployment, keep its persistent volume and schedule tested backups; do not run multiple API replicas against one SQLite file.
-- Restrict API access with HTTPS, configure CORS to the actual frontend origin, limit upload sizes and file types, and test restore procedures before onboarding real student data.
+- Restrict API access with HTTPS and configure `CORS_ALLOWED_ORIGINS` as a comma-separated list of exact trusted browser frontend origins. Do not use `*` with credentials. Native Flutter mobile clients do not require browser CORS.
+- Image and voice uploads are stored under `backend/uploads/`, mounted to the persistent Docker volume `uploaded_files` at `/app/uploads`. The Compose database is stored in `college_data` at `/data/college.db`. Back up both volumes; database backups alone do not preserve uploaded media.
+- Limit upload sizes and file types, and test full restore procedures for both volumes before onboarding real student data.
 
 ## Important
 - Existing SQLite databases are not automatically migrated by `create_all`. Back up the database before changing models.
