@@ -111,7 +111,9 @@ Review the generated migration carefully before applying it. In particular:
 - Apply approved migrations explicitly with `alembic upgrade head` before deploying the matching application version.
 - Never generate and apply migrations automatically on production startup.
 
-The application currently still calls `Base.metadata.create_all()` at startup for compatibility. This is not a substitute for Alembic and does not alter existing tables. The repository does not yet contain a reviewed initial schema revision, so production database migration readiness is **not complete**.
+- Set `AUTO_CREATE_TABLES=false` in production so application startup does not silently create schema objects. Local development defaults to `true` for compatibility. Apply reviewed Alembic revisions explicitly before starting a release that needs schema changes. Invalid values cause startup to fail.
+
+When `AUTO_CREATE_TABLES=true`, the application calls `Base.metadata.create_all()` at startup for local-development compatibility. With `AUTO_CREATE_TABLES=false`, it skips this operation. This is not a substitute for Alembic and does not alter existing tables. The repository does not yet contain a reviewed initial schema revision, so production database migration readiness is **not complete**.
 
 ## Deployment and database safety
 - The API refuses to start if `JWT_SECRET_KEY` is missing, shorter than 32 characters, or still resembles a placeholder. Generate a unique value with `python -c "import secrets; print(secrets.token_urlsafe(48))"`.
