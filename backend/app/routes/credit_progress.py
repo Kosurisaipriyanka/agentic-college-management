@@ -1,3 +1,4 @@
+import json
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
@@ -9,6 +10,7 @@ from app.models.parent import Parent
 from app.models.parent_student_link import ParentStudentLink
 from app.models.counsellor import Counsellor
 from app.models.credit_progress import CreditProgress
+from app.models.academic_audit_log import AcademicAuditLog
 from app.models.student_counsellor_assignment import StudentCounsellorAssignment
 from app.utils.auth_utils import get_current_user, require_role
 
@@ -112,13 +114,34 @@ def update_credit_progress(
                 detail=f"Completed credits cannot exceed {required} for {data.program_type}"
             )
         updater = db.query(User).filter(User.user_id == actor["user_id"]).first()
+        if not updater:
+            raise HTTPException(status_code=401, detail="HOD account not found.")
         record = db.query(CreditProgress).filter(CreditProgress.student_id == student.id).first()
+        before = None if record is None else {
+            "program_type": record.program_type,
+            "completed_credits": record.completed_credits,
+        }
         if record is None:
             record = CreditProgress(student_id=student.id)
             db.add(record)
         record.program_type = data.program_type
         record.completed_credits = data.completed_credits
-        record.updated_by = updater.id if updater else None
+        record.updated_by = updater.id
+        db.flush()
+        db.add(AcademicAuditLog(
+            actor_user_id=updater.id,
+            action="CREATE" if before is None else "UPDATE",
+            entity_type="STUDENT_CREDIT_PROGRESS",
+            entity_id=record.id,
+            reason="HOD verified or updated student degree credit progress.",
+            before_json=json.dumps(before) if before is not None else None,
+            after_json=json.dumps({
+                "student_id": student.student_id,
+                "program_type": record.program_type,
+                "completed_credits": record.completed_credits,
+                "required_credits": required,
+            }),
+        ))
         db.commit()
         db.refresh(record)
         return {"student_id": student.student_id, "credits": credit_payload(record)}
