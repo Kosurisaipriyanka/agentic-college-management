@@ -1,6 +1,7 @@
 import csv
 import io
 import json
+import math
 import re
 from pathlib import Path
 
@@ -22,9 +23,12 @@ def _number(value):
     if value is None or str(value).strip() == "":
         return None
     try:
-        return float(str(value).strip())
+        number = float(str(value).strip())
     except ValueError:
         raise ValueError(f"Expected a numeric credit value, got '{value}'.")
+    if not math.isfinite(number):
+        raise ValueError(f"Credit value must be finite, got '{value}'.")
+    return number
 
 
 def _parse_csv(filename, raw):
