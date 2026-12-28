@@ -39,10 +39,14 @@ def student_dashboard(
         user = db.query(User).filter(
             User.user_id == current_user["user_id"]
         ).first()
+        if not user:
+            raise HTTPException(status_code=404, detail="Student account not found")
 
         student = db.query(Student).filter(
             Student.user_id == user.id
         ).first()
+        if not student:
+            raise HTTPException(status_code=404, detail="Student profile not found")
 
         attendance_records = db.query(
             Attendance,
