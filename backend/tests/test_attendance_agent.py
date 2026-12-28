@@ -77,15 +77,25 @@ def test_llm_request_uses_small_model_and_bounded_generation(monkeypatch):
 def test_exactly_85_percent_triggers_parent_message_review(monkeypatch):
     import app.agents.attendance_agent as agent
 
-    def unexpected_call(*args, **kwargs):
-        raise AssertionError("85 percent is in the needs-attention band")
+    calls = []
 
-    monkeypatch.setattr(agent.requests, "post", unexpected_call)
+    class FakeResponse:
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return {"response": "Please review the attendance."}
+
+    def fake_post(url, **kwargs):
+        calls.append(kwargs)
+        return FakeResponse()
+
+    monkeypatch.setattr(agent.requests, "post", fake_post)
     summary = {
         "student_id": "2300100001", "student_name": "Sample Student",
         "overall_attendance": 85.0,
         "subjects": [{"subject_name": "IoT Basics", "attendance_percentage": 85.0}]
     }
     result = draft_parent_message(summary)
-    assert result["source"] == "rule_based_fallback"
-    assert "85.0%" in result["draft"]
+    assert result["source"] == "ollama"
+    assert len(calls) == 1
