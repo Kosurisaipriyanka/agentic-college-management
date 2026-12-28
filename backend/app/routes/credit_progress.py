@@ -23,6 +23,24 @@ class CreditProgressUpdate(BaseModel):
     completed_credits: int = Field(ge=0, le=190)
 
 
+def build_credit_audit_log(updater_id, record, student_registration, before, required_credits):
+    after = {
+        "student_id": student_registration,
+        "program_type": record.program_type,
+        "completed_credits": record.completed_credits,
+        "required_credits": required_credits,
+    }
+    return AcademicAuditLog(
+        actor_user_id=updater_id,
+        action="CREATE" if before is None else "UPDATE",
+        entity_type="STUDENT_CREDIT_PROGRESS",
+        entity_id=record.id,
+        reason="HOD verified or updated student degree credit progress.",
+        before_json=json.dumps(before) if before is not None else None,
+        after_json=json.dumps(after),
+    )
+
+
 def credit_payload(record):
     if not record or record.program_type not in REQUIRED_CREDITS or record.completed_credits is None:
         return {
@@ -128,19 +146,12 @@ def update_credit_progress(
         record.completed_credits = data.completed_credits
         record.updated_by = updater.id
         db.flush()
-        db.add(AcademicAuditLog(
-            actor_user_id=updater.id,
-            action="CREATE" if before is None else "UPDATE",
-            entity_type="STUDENT_CREDIT_PROGRESS",
-            entity_id=record.id,
-            reason="HOD verified or updated student degree credit progress.",
-            before_json=json.dumps(before) if before is not None else None,
-            after_json=json.dumps({
-                "student_id": student.student_id,
-                "program_type": record.program_type,
-                "completed_credits": record.completed_credits,
-                "required_credits": required,
-            }),
+        db.add(build_credit_audit_log(
+            updater_id=updater.id,
+            record=record,
+            student_registration=student.student_id,
+            before=before,
+            required_credits=required,
         ))
         db.commit()
         db.refresh(record)
