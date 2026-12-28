@@ -54,7 +54,7 @@ class _DepartmentReportWidgetState extends State<DepartmentReportWidget> {
             ),
             if (error.isNotEmpty) Text(error, style: const TextStyle(color: Colors.red)),
             if (report != null) ...[
-              Text('Department: \${report!['department'] ?? 'IoT'}',
+              Text('Department: ${report!['department'] ?? 'IoT'}',
                 style: const TextStyle(fontWeight: FontWeight.w700)),
               Row(children: [
                 metric('Students', report!['total_students'], Icons.groups_outlined),
@@ -73,8 +73,8 @@ class _DepartmentReportWidgetState extends State<DepartmentReportWidget> {
                 final row = entry.value as Map;
                 return ListTile(
                   dense: true,
-                  title: Text('Year \${entry.key} · \${row['total_students']} students'),
-                  subtitle: Text('Alert: \${row['attendance_alert']} · Moderate: \${row['attendance_moderate']} · Good: \${row['attendance_good']} · No data: \${row['attendance_no_data']}'),
+                  title: Text('Year ${entry.key} · ${row['total_students']} students'),
+                  subtitle: Text('Alert: ${row['attendance_alert']} · Moderate: ${row['attendance_moderate']} · Good: ${row['attendance_good']} · No data: ${row['attendance_no_data']}'),
                 );
               }),
               const Text('This is a descriptive report, not an automated decision about detention, eligibility or graduation.',
