@@ -18,7 +18,7 @@ from app.models.student import Student
 from app.models.subject import Subject
 from app.models.user import User
 from app.models.attendance_sync import AttendanceSync
-from app.routes.hod import classify_student_attendance, get_status
+from app.routes.hod import attendance_percentage, calculate_overall_attendance, classify_student_attendance, get_status
 from app.utils.auth_utils import require_role
 
 router = APIRouter(prefix="/hod/attendance", tags=["HOD Attendance Management"])
@@ -38,8 +38,7 @@ def _attendance_for_student(db, student):
 
 
 def _subject_payload(attendance, subject):
-    valid = (attendance.classes_conducted or 0) > 0
-    percentage = float(attendance.percentage) if valid and attendance.percentage is not None else None
+    percentage = attendance_percentage(attendance)
     return {
         "course_code": subject.code,
         "course_name": subject.name,
@@ -61,11 +60,8 @@ def _student_payload(db, student):
         "year": student.year,
         "department": student.department,
         "overall_attendance": (
-            round(
-                sum((a.classes_attended or 0) for a, _ in records)
-                / sum((a.classes_conducted or 0) for a, _ in records) * 100, 2
-            )
-            if sum((a.classes_conducted or 0) for a, _ in records) > 0
+            round(calculate_overall_attendance([a for a, _ in records]), 2)
+            if any(attendance_percentage(a) is not None for a, _ in records)
             else None
         ),
         "attendance_status": classify_student_attendance([a for a, _ in records]),
