@@ -193,3 +193,25 @@ Image and voice uploads use `app/services/file_storage.py`.
 - The service-role key is server-only. Never place it in Flutter, commit it, or return public media URLs.
 - API routes authorize the sender/receiver before reading private object bytes. Existing database paths under `uploads/images/` and `uploads/voice_messages/` are mapped to the corresponding object keys for backward compatibility.
 - Configure the private bucket before enabling Supabase storage. Keep local storage for development only; the hosted API filesystem is ephemeral.
+
+
+### Copy existing local message attachments before hosting migration
+
+If the current database contains image or voice-message rows whose files are in `backend/uploads`, copy those files to the private Supabase bucket before switching the API to remote storage.
+
+1. Back up the database and the complete `backend/uploads` directory.
+2. Configure `STORAGE_BACKEND=supabase`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, and `SUPABASE_STORAGE_BUCKET` in the backend environment.
+3. From the `backend` directory, preview the migration:
+
+   ```powershell
+   python scripts/migrate_local_media_to_supabase.py
+   ```
+
+4. Review every reported missing file. Do not continue if any referenced attachment is missing.
+5. After verifying the backup and dry-run output, perform the copy:
+
+   ```powershell
+   python scripts/migrate_local_media_to_supabase.py --apply
+   ```
+
+The script does not delete local files or modify database rows. It supports repeat runs by using object upsert. Verify representative image and voice playback through the authenticated API before retiring the old storage. Keep the local backup until the hosted system has been verified.
