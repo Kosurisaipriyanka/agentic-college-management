@@ -67,6 +67,8 @@ def parent_dashboard(
         user = db.query(User).filter(
             User.user_id == current_user["user_id"]
         ).first()
+        if not user:
+            raise HTTPException(status_code=404, detail="Parent account not found")
 
         parent = db.query(Parent).filter(
             Parent.user_id == user.id
