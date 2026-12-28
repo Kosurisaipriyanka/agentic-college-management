@@ -83,3 +83,7 @@ def test_legacy_path_traversal_is_rejected():
 def test_dot_only_key_is_rejected():
     with pytest.raises(file_storage.StorageError):
         file_storage._safe_key(".")
+
+
+def test_windows_style_legacy_path_maps_to_private_object_key():
+    assert file_storage.key_from_record_path(r"uploads\\images\\abc.png") == "images/abc.png"
