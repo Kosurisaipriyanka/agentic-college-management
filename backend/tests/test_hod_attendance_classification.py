@@ -7,10 +7,11 @@ from app.routes.hod import (
 )
 
 
-def record(percentage, conducted=10):
+def record(percentage, conducted=100, attended=None):
     return SimpleNamespace(
         percentage=percentage,
         classes_conducted=conducted,
+        classes_attended=percentage if attended is None else attended,
     )
 
 
@@ -60,3 +61,14 @@ def test_counsellor_status_matches_other_dashboard_boundaries():
     assert counsellor_status(75) == "NEEDS ATTENTION"
     assert counsellor_status(85) == "NEEDS ATTENTION"
     assert counsellor_status(85.01) == "GOOD"
+
+
+
+def test_classification_uses_class_counts_not_stale_stored_percentage():
+    # Stored ERP percentage is retained as source data, but the dashboard
+    # follows the approved attended/conducted calculation.
+    assert classify_student_attendance([record(40.0, conducted=100, attended=90)]) == "GOOD"
+    assert classify_student_attendance([record(99.0, conducted=100, attended=70)]) == "ALERT"
+    assert has_subject_below_threshold(
+        [record(99.0, conducted=100, attended=80)], threshold=85
+    )
