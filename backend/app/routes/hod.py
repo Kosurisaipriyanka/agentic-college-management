@@ -73,12 +73,12 @@ def get_iot_students(db):
 
 def calculate_overall_attendance(records):
     """Calculate weighted attendance using classes attended/conducted."""
-    total_conducted = sum(
-        record.classes_conducted or 0 for record in records
-    )
-    total_attended = sum(
-        record.classes_attended or 0 for record in records
-    )
+    valid_records = [
+        record for record in records
+        if attendance_percentage(record) is not None
+    ]
+    total_conducted = sum(record.classes_conducted for record in valid_records)
+    total_attended = sum(record.classes_attended for record in valid_records)
 
     if total_conducted == 0:
         return 0.0
@@ -136,7 +136,7 @@ def hod_dashboard(
 
             overall = calculate_overall_attendance(attendance_records)
             has_attendance = any(
-                (record.classes_conducted or 0) > 0 for record in attendance_records
+                attendance_percentage(record) is not None for record in attendance_records
             )
             student_status = classify_student_attendance(attendance_records)
             student_summary.append({
