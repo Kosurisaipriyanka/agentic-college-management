@@ -17,6 +17,16 @@ MAX_UPLOAD_BYTES = 5 * 1024 * 1024
 SHEET_NAME = "Specialization Courses"
 REQUIRED_HEADERS = ["Specialization", "Course Category", "Course Code", "Course Name", "Course Type", "Credits"]
 
+def _existing_course_matches(course, item):
+    credit_field = "honors_credits" if item["degree_category"] == "HONORS" else "regular_credits"
+    existing_credits = getattr(course, credit_field)
+    return (
+        course.course_name == item["course_name"]
+        and course.course_category == item["course_category"]
+        and (existing_credits is None or existing_credits == item["credits"])
+    )
+
+
 def _existing_mapping_matches(existing, item):
     return (
         existing.course_category == item["course_category"]
@@ -216,6 +226,23 @@ async def import_specialization_mappings(file: UploadFile = File(...), reason: s
                 skipped += 1
                 continue
             course = db.query(AcademicCourse).filter(AcademicCourse.course_code == item["course_code"]).first()
+            if course and not _existing_course_matches(course, item):
+                raise HTTPException(status_code=409, detail={
+                    "message": "Course catalogue entry conflicts with the uploaded curriculum mapping; no records imported.",
+                    "course_code": item["course_code"],
+                    "catalogue": {
+                        "course_name": course.course_name,
+                        "course_category": course.course_category,
+                        "regular_credits": course.regular_credits,
+                        "honors_credits": course.honors_credits,
+                    },
+                    "incoming": {
+                        "course_name": item["course_name"],
+                        "course_category": item["course_category"],
+                        "degree_category": item["degree_category"],
+                        "credits": item["credits"],
+                    },
+                })
             if not course:
                 course = AcademicCourse(
                     course_code=item["course_code"], course_name=item["course_name"],
@@ -226,6 +253,10 @@ async def import_specialization_mappings(file: UploadFile = File(...), reason: s
                 )
                 db.add(course)
                 db.flush()
+            else:
+                credit_field = "honors_credits" if item["degree_category"] == "HONORS" else "regular_credits"
+                if getattr(course, credit_field) is None:
+                    setattr(course, credit_field, item["credits"])
             mapping = SpecializationCourseMapping(
                 course_id=course.id, specialization=item["specialization"],
                 course_category=item["course_category"], course_code=item["course_code"],
