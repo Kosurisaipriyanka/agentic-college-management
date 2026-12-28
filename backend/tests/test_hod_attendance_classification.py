@@ -4,6 +4,8 @@ from app.routes.hod import (
     classify_student_attendance,
     get_status,
     has_subject_below_threshold,
+    attendance_percentage,
+    calculate_overall_attendance,
 )
 
 
@@ -72,3 +74,25 @@ def test_classification_uses_class_counts_not_stale_stored_percentage():
     assert has_subject_below_threshold(
         [record(99.0, conducted=100, attended=80)], threshold=85
     )
+
+
+
+def test_all_role_dashboards_use_class_counts_and_show_no_data_consistently():
+    from app.routes.parent import get_status as parent_status
+    from app.routes.student import get_status as student_status
+    from app.routes.counsellor import get_status as counsellor_status
+
+    missing = record(99, conducted=0, attended=0)
+    assert attendance_percentage(missing) is None
+    for status in (parent_status, student_status, counsellor_status):
+        assert status(None) == "NO DATA"
+        assert status(85) == "NEEDS ATTENTION"
+        assert status(85.01) == "GOOD"
+
+
+def test_overall_attendance_is_weighted_from_class_counts():
+    records = [
+        record(10, conducted=10, attended=9),
+        record(10, conducted=90, attended=45),
+    ]
+    assert calculate_overall_attendance(records) == 54.0
