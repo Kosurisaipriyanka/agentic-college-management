@@ -48,7 +48,7 @@ def build_attendance_summary(db: Session, student: Student):
         "year": student.year, "overall_attendance": overall, "overall_status": status(overall),
         "classes_conducted": conducted_total, "classes_attended": attended_total,
         "subjects": sorted(subjects, key=lambda x: (
-            x["attendance_percentage"] is not None,
+            x["attendance_percentage"] is None,
             x["attendance_percentage"] if x["attendance_percentage"] is not None else float("inf"),
         )),
     }
