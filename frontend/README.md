@@ -52,3 +52,22 @@ Start FastAPI from the `backend` folder using the backend README instructions. T
 - Credit progress displays as pending until verified program type and completed credits are saved by the HOD.
 - Full conversation threading and HOD staff management beyond student/parent/counsellor account provisioning are not included yet.
 - Speech recognition depends on the device's installed speech service and Telugu support.
+
+## Android release build and deployment
+
+Build an Android release APK with the HTTPS URL of the deployed backend:
+```powershell
+flutter build apk --release --dart-define=API_BASE_URL=https://YOUR-BACKEND-HOST
+```
+Replace the example host with the actual backend domain. Do not use localhost, 127.0.0.1, or 10.0.2.2 in a release build. The API URL is compiled into the APK; rebuild when it changes.
+
+Deployment checklist:
+- Deploy FastAPI first and verify `/health` returns HTTP 200.
+- Set a unique strong `JWT_SECRET_KEY` in hosting secrets.
+- Configure `DATABASE_URL` for the chosen persistent database.
+- Configure `CORS_ALLOWED_ORIGINS` only for trusted browser frontend domains; native Flutter apps do not use browser CORS.
+- Use HTTPS and durable storage for uploaded images and voice messages.
+- Apply reviewed database migrations before deploying a schema-dependent release.
+- Test login and each role's key workflows on a real device before distributing the APK.
+
+**Hosting warning:** Do not store the live SQLite database or uploads on an ephemeral free-service filesystem. Files can disappear on restart or redeploy. Use persistent storage or a host that explicitly provides durable disks. A PostgreSQL deployment also requires a PostgreSQL driver and reviewed migrations; changing only `DATABASE_URL` is not enough.
