@@ -10,6 +10,7 @@ import 'api_service.dart';
 import 'hod_tools.dart';
 import 'hod_attendance_management.dart';
 import 'agent_review.dart';
+import 'student_support.dart';
 import 'academic_dashboard.dart';
 import 'academic_import_panel.dart';
 import 'src_registration_import_panel.dart';
@@ -1125,6 +1126,8 @@ class _DashboardPageState extends State<DashboardPage> {
         hodOverview(),
         parentChildSelector(),
         AcademicDashboard(role: widget.role),
+        if (widget.role == 'student' && data?['student_id'] != null)
+          StudentSupportWidget(registrationNumber: data!['student_id'].toString()),
         if (widget.role == 'hod') const HodAttendanceManagement(),
         riskDetailsWidget(),
         if (data?['overall_attendance'] is num) Card(child: ListTile(
