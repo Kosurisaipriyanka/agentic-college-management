@@ -9,14 +9,13 @@ from app.database import SessionLocal
 from app.models.user import User
 from app.models.counsellor import Counsellor
 from app.utils.auth_utils import get_current_user, require_role
+from app.utils.security_config import validate_jwt_secret
 import os
 from dotenv import load_dotenv
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 load_dotenv()
-SECRET_KEY = os.getenv("JWT_SECRET_KEY")
-if not SECRET_KEY:
-    raise RuntimeError("JWT_SECRET_KEY is missing from .env")
+SECRET_KEY = validate_jwt_secret(os.getenv("JWT_SECRET_KEY"))
 ALGORITHM = "HS256"
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
