@@ -65,3 +65,14 @@ This command imports all ORM models and compares the live database against curre
 - Run it again against the empty PostgreSQL development database before applying the initial schema migration.
 - Do not paste connection URLs, passwords, JWT secrets, service-role keys or student records into chat or commit them to Git.
 - The schema audit is a comparison tool, not a migration generator and not proof that data can be migrated losslessly.
+
+
+## Back up the current SQLite database before migration work
+
+Create a separate verified backup before running the schema audit or attempting any migration. From the backend directory:
+
+```powershell
+python scripts/backup_sqlite_database.py college.db backups/college-before-migration.db
+```
+
+Replace the source path with the actual database file used by your local environment. The script opens the source read-only, uses the SQLite online backup API, runs integrity checks on both source and backup, and refuses to overwrite an existing destination. Keep the backup in a safe location outside the repository and do not commit student data or database files to GitHub. A verified SQLite backup is not a substitute for validating a PostgreSQL migration.
