@@ -57,10 +57,10 @@ def classify_student_attendance(records):
     return "GOOD"
 
 
-def has_subject_below_threshold(records, threshold=85):
-    """Whether at least one valid subject is below the given percentage threshold."""
+def has_subject_at_or_below_threshold(records, threshold=85):
+    """Whether any valid subject is at or below the attendance risk threshold."""
     return any(
-        (value := attendance_percentage(record)) is not None and value < threshold
+        (value := attendance_percentage(record)) is not None and value <= threshold
         for record in records
     )
 
@@ -149,7 +149,7 @@ def hod_dashboard(
                 "credits": credit_payload(credit_record)
             })
 
-            if has_subject_below_threshold(attendance_records, threshold=85):
+            if has_subject_at_or_below_threshold(attendance_records, threshold=85):
                 risk_students.append({
                     "student_id": student.student_id,
                     "name": student_user.name if student_user else None,
