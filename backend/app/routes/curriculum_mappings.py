@@ -17,6 +17,14 @@ MAX_UPLOAD_BYTES = 5 * 1024 * 1024
 SHEET_NAME = "Specialization Courses"
 REQUIRED_HEADERS = ["Specialization", "Course Category", "Course Code", "Course Name", "Course Type", "Credits"]
 
+def _existing_mapping_matches(existing, item):
+    return (
+        existing.course_category == item["course_category"]
+        and existing.course_name == item["course_name"]
+        and existing.credits == item["credits"]
+    )
+
+
 
 def _read_mapping_rows(filename: str, raw: bytes):
     if len(raw) > MAX_UPLOAD_BYTES:
@@ -178,12 +186,7 @@ async def import_specialization_mappings(file: UploadFile = File(...), reason: s
             ).first()
             if existing:
                 existing_mappings[(item["specialization"], item["course_code"], item["degree_category"])] = existing
-                same = (
-                    existing.course_category == item["course_category"]
-                    and existing.course_name == item["course_name"]
-                    and existing.credits == item["credits"]
-                )
-                if not same:
+                if not _existing_mapping_matches(existing, item):
                     conflicts.append({
                         "specialization": item["specialization"],
                         "course_code": item["course_code"],
