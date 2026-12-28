@@ -1,0 +1,43 @@
+from app.agents.department_reporting_agent import build_department_report
+
+
+def test_department_report_aggregates_verified_signals_by_year():
+    report = build_department_report([
+        {
+            "year": 1,
+            "attendance_status": "ALERT",
+            "verified_active_backlog_count": 1,
+            "credit_progress": {"status": "PENDING_VERIFICATION"},
+            "signals": [{"type": "ATTENDANCE_ALERT"}],
+        },
+        {
+            "year": 1,
+            "attendance_status": "GOOD",
+            "verified_active_backlog_count": 0,
+            "credit_progress": {"status": "VERIFIED"},
+            "signals": [],
+        },
+        {
+            "year": 2,
+            "attendance_status": "NO DATA",
+            "verified_active_backlog_count": 0,
+            "credit_progress": {"status": "PENDING_VERIFICATION"},
+            "signals": [{"type": "ATTENDANCE_NO_DATA"}],
+        },
+    ])
+    assert report["total_students"] == 3
+    assert report["attendance_status_counts"] == {
+        "GOOD": 1, "MODERATE": 0, "ALERT": 1, "NO DATA": 1
+    }
+    assert report["verified_active_backlog_students"] == 1
+    assert report["verified_active_backlog_records"] == 1
+    assert report["credit_progress_pending_verification"] == 2
+    assert report["year_breakdown"]["1"]["total_students"] == 2
+    assert report["year_breakdown"]["2"]["attendance_no_data"] == 1
+
+
+def test_department_report_handles_empty_department():
+    report = build_department_report([])
+    assert report["total_students"] == 0
+    assert report["students_with_signals"] == 0
+    assert report["verified_active_backlog_records"] == 0
