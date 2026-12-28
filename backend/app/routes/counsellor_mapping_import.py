@@ -20,6 +20,15 @@ pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 MAX_IMPORT_BYTES = 10 * 1024 * 1024
 
 
+def _validate_mapping_dataframe(df):
+    if df.empty:
+        raise ValueError("Mapping sheet contains no student assignments")
+    required = {"student_id", "counsellor_name", "counsellor_employee_id"}
+    missing = sorted(required - set(df.columns))
+    if missing:
+        raise ValueError("Mapping sheet is missing required columns: " + ", ".join(missing))
+
+
 def _normalize(value):
     if pd.isna(value):
         return ""
@@ -53,10 +62,10 @@ async def import_counsellor_mapping(
 
     df = sheets[mapping_sheet]
     df.columns = [str(column).strip().lower() for column in df.columns]
-    required = {"student_id", "counsellor_name", "counsellor_employee_id"}
-    missing = sorted(required - set(df.columns))
-    if missing:
-        raise HTTPException(status_code=400, detail={"message": "Mapping sheet is missing required columns", "missing_columns": missing})
+    try:
+        _validate_mapping_dataframe(df)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
 
     db = SessionLocal()
     created_accounts = []
