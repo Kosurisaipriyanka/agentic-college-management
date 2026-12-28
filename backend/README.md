@@ -72,6 +72,14 @@ The attendance agent uses a small local model by default: `qwen2.5:1.5b`. Instal
 - `GET /messages/images/received`: parent sees received images; HOD/counsellor see images they sent.
 - Voice endpoints under `/voice-messages` support upload, inbox, authenticated playback, Telugu/English transcription, and transcript review.
 
+## Deployment and database safety
+- The API refuses to start if `JWT_SECRET_KEY` is missing, shorter than 32 characters, or still resembles a placeholder. Generate a unique value with `python -c "import secrets; print(secrets.token_urlsafe(48))"`.
+- Keep production secrets in the deployment platform's secret/environment settings. Never put real secrets in GitHub, Docker images, or committed `.env` files.
+- The Docker image runs the API as an unprivileged `appuser`; the Compose SQLite database and uploads use persistent named volumes.
+- `Base.metadata.create_all()` creates missing tables but does not safely alter existing tables or migrate data. It is not a migration system. Back up the database before model changes; production schema changes need reviewed, versioned migrations before rollout.
+- For production, use a managed database with automated backups where possible. If SQLite is retained for a small single-instance deployment, keep its persistent volume and schedule tested backups; do not run multiple API replicas against one SQLite file.
+- Restrict API access with HTTPS, configure CORS to the actual frontend origin, limit upload sizes and file types, and test restore procedures before onboarding real student data.
+
 ## Important
 - Existing SQLite databases are not automatically migrated by `create_all`. Back up the database before changing models.
 - The `/test-data` and legacy `/students/import` routers are intentionally not mounted; they are not safe for real account provisioning.
