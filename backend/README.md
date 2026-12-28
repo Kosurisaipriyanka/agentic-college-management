@@ -72,6 +72,20 @@ The attendance agent uses a small local model by default: `qwen2.5:1.5b`. Instal
 - `GET /messages/images/received`: parent sees received images; HOD/counsellor see images they sent.
 - Voice endpoints under `/voice-messages` support upload, inbox, authenticated playback, Telugu/English transcription, and transcript review.
 
+### Database and uploaded-media backups
+The backup utility copies a live SQLite database using SQLite's online backup API and separately archives uploaded files.
+
+From the `backend` directory:
+```powershell
+python scripts/backup_data.py --output-dir ./backups --uploads-dir ./uploads
+```
+
+For the Docker Compose deployment, run inside the API container so the configured `DATABASE_URL` and persistent media volume are used:
+```powershell
+docker compose exec api python scripts/backup_data.py --output-dir /data/backups --uploads-dir /app/uploads
+```
+The database backup is written under the persistent `college_data` volume and the media archive is written alongside it. Copy backups off the deployment host regularly and encrypt them because they contain private student records and messages. Periodically test restoring both the SQLite file and media archive. This script supports SQLite only; use the database provider's managed backup/export tooling for PostgreSQL.
+
 ### Versioned database migration setup
 Alembic configuration is now included under `backend/alembic.ini` and `backend/migrations/`. The environment loads the application's SQLAlchemy metadata, including the registered ORM models, and reads `DATABASE_URL`.
 
