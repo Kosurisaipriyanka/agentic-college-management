@@ -113,3 +113,11 @@ def test_overall_attendance_is_zero_when_no_valid_class_count_rows():
         record(90, conducted=10, attended=11),
     ]
     assert calculate_overall_attendance(records) == 0.0
+
+
+def test_hod_attendance_risk_includes_exactly_85_percent():
+    from app.routes.hod import has_subject_at_or_below_threshold
+
+    assert has_subject_at_or_below_threshold([record(85, conducted=100, attended=85)]) is True
+    assert has_subject_at_or_below_threshold([record(85, conducted=100, attended=86)]) is False
+    assert has_subject_at_or_below_threshold([record(85, conducted=0, attended=0)]) is False
