@@ -182,7 +182,10 @@ async def upload_voice_message(
         db.rollback()
 
         if stored_key:
-            delete_file(stored_key)
+            try:
+                delete_file(stored_key)
+            except StorageError:
+                pass
 
         raise
 
