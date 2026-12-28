@@ -102,7 +102,7 @@ Before creating the initial Alembic revision, run this from the `backend` direct
 ```powershell
 python scripts/audit_database_schema.py
 ```
-The script compares ORM table and column names with the selected database and reports missing or unexpected objects. It is read-only: it does not create, alter, or delete database objects. It does not compare column types, indexes, foreign keys, defaults, or constraints, so a clean report is not proof that schemas are identical. Review those details separately before baselining an existing database or applying a migration.
+The script compares ORM table and column names, indexes, and foreign-key relationships with the selected database and reports missing or unexpected objects. It is read-only: it does not create, alter, or delete database objects. It does not compare column types, nullability, defaults, primary/unique constraints, or check constraints, so a clean report is not proof that schemas are identical. Review those details separately before baselining an existing database or applying a migration.
 
 Do not generate a production migration from an empty or guessed database. Use the real schema from a backed-up database copy, inspect the generated revision, test upgrade and downgrade on disposable copies, and only then plan production rollout.
 
