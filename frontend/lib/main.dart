@@ -591,15 +591,20 @@ class _DashboardPageState extends State<DashboardPage> {
       Text('Subject-wise attendance', style: Theme.of(context).textTheme.titleLarge),
       ...raw.whereType<Map>().map((item) {
         final s = Map<String, dynamic>.from(item);
-        final p = (s['attendance_percentage'] as num?)?.toDouble() ?? 0;
-        final color = p > 85 ? Colors.green : p >= 75 ? Colors.orange : Colors.red;
+        final p = (s['attendance_percentage'] as num?)?.toDouble();
+        final color = p == null
+            ? const Color(0xFF64748B)
+            : p > 85 ? Colors.green : p >= 75 ? Colors.orange : Colors.red;
         return Card(child: ListTile(
           leading: Icon(Icons.menu_book, color: color),
           title: Text((s['subject_name'] ?? s['subject_code'] ?? 'Subject').toString()),
           subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(p.toStringAsFixed(1) + '% · ' + (s['status'] ?? '').toString()),
+            Text((p == null ? 'N/A' : p.toStringAsFixed(1) + '%') + ' · ' + (s['status'] ?? 'NO DATA').toString()),
             Text((s['classes_attended'] ?? '—').toString() + ' attended / ' + (s['classes_conducted'] ?? '—').toString() + ' conducted'),
-            const SizedBox(height: 5), LinearProgressIndicator(value: (p / 100).clamp(0.0, 1.0), color: color)
+            if (p != null) ...[
+              const SizedBox(height: 5),
+              LinearProgressIndicator(value: (p / 100).clamp(0.0, 1.0), color: color),
+            ],
           ])));
       })
     ]);
