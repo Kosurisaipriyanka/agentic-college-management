@@ -6,3 +6,13 @@ __pycache__/
 *.db
 uploads/
 tests/
+
+.git/
+backups/
+restore-test/
+*.sqlite3
+*.sqlite3-journal
+*.sqlite3-wal
+*.sqlite3-shm
+coverage/
+htmlcov/
