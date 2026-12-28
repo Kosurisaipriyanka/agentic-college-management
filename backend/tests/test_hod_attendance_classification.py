@@ -96,3 +96,20 @@ def test_overall_attendance_is_weighted_from_class_counts():
         record(10, conducted=90, attended=45),
     ]
     assert calculate_overall_attendance(records) == 54.0
+
+
+def test_overall_attendance_excludes_invalid_class_count_rows():
+    records = [
+        record(0, conducted=10, attended=8),
+        record(0, conducted=10, attended=15),
+        record(0, conducted=-5, attended=0),
+    ]
+    assert calculate_overall_attendance(records) == 80.0
+
+
+def test_overall_attendance_is_zero_when_no_valid_class_count_rows():
+    records = [
+        record(90, conducted=0, attended=0),
+        record(90, conducted=10, attended=11),
+    ]
+    assert calculate_overall_attendance(records) == 0.0
