@@ -18,13 +18,12 @@ router = APIRouter(
 
 
 def get_status(percentage: float):
-
-    if percentage >= 85:
+    # Match the HOD policy: GOOD is strictly above 85%; 75–85% needs attention.
+    if percentage > 85:
         return "GOOD"
-    elif percentage >= 75:
+    if percentage >= 75:
         return "NEEDS ATTENTION"
-    else:
-        return "ALERT"
+    return "ALERT"
 
 
 @router.get("/children")
