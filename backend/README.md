@@ -134,3 +134,7 @@ When `AUTO_CREATE_TABLES=true`, the application calls `Base.metadata.create_all(
 - For containers, see `backend/Dockerfile` and the repository-root `docker-compose.yml`. Use HTTPS and a reverse proxy before exposing the API publicly.
 - Configure and test production secrets, HTTPS, uploads, account provisioning and access rules before deployment.
 - A Flutter frontend is present under `frontend/`; generate Android/iOS platform scaffolding using `flutter create . --platforms android,ios` as described in `frontend/README.md`.
+
+
+### Production schema startup guard
+Set `APP_ENV=production` and `AUTO_CREATE_TABLES=false` in the hosting environment. The API now refuses to start in production if automatic table creation is enabled. This prevents a production release from silently using `Base.metadata.create_all()` instead of reviewed migrations. For local development, use `APP_ENV=development` and `AUTO_CREATE_TABLES=true`.
