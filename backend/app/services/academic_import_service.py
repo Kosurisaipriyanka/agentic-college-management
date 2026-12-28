@@ -21,6 +21,17 @@ def clean(v):
     s=str(v).strip()
     return s[:-2] if s.endswith(".0") else s
 
+def validate_mark_values(obtained_value, maximum_value):
+    """Parse finite marks and enforce the official 0..maximum range."""
+    obtained = float(obtained_value)
+    maximum = float(maximum_value)
+    if not math.isfinite(obtained) or not math.isfinite(maximum):
+        raise ValueError("Marks must be finite numbers.")
+    if maximum <= 0 or obtained < 0 or obtained > maximum:
+        raise ValueError("Marks must be between zero and a positive maximum.")
+    return obtained, maximum
+
+
 def preview_registration_import(filename,raw,actor_user_id):
     if not raw: raise ValueError("Uploaded file is empty.")
     if len(raw)>MAX_BYTES: raise ValueError("File exceeds 15 MiB.")
@@ -167,9 +178,7 @@ def preview_marks_import(filename,raw,actor_user_id):
                 if not registration: errors.append("No matching student course registration exists.")
             if not d["assessment_name"]: errors.append("Assessment name is required.")
             try:
-                obtained=float(d["marks_obtained"]); maximum=float(d["maximum_marks"])
-                if not math.isfinite(obtained) or not math.isfinite(maximum): raise ValueError()
-                if maximum<=0 or obtained<0 or obtained>maximum: raise ValueError()
+                obtained, maximum = validate_mark_values(d["marks_obtained"], d["maximum_marks"])
                 d["marks_obtained"]=obtained; d["maximum_marks"]=maximum
             except (ValueError,TypeError):
                 errors.append("Marks must be numeric; maximum must be positive and obtained marks must be between zero and maximum.")
