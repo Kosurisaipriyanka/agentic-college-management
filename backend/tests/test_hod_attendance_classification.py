@@ -52,3 +52,11 @@ def test_parent_and_student_status_match_hod_threshold_boundaries():
         assert status(75) == "NEEDS ATTENTION"
         assert status(85) == "NEEDS ATTENTION"
         assert status(85.01) == "GOOD"
+
+def test_counsellor_status_matches_other_dashboard_boundaries():
+    from app.routes.counsellor import get_status as counsellor_status
+
+    assert counsellor_status(74.99) == "ALERT"
+    assert counsellor_status(75) == "NEEDS ATTENTION"
+    assert counsellor_status(85) == "NEEDS ATTENTION"
+    assert counsellor_status(85.01) == "GOOD"
