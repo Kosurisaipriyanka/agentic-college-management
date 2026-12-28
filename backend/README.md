@@ -72,6 +72,22 @@ The attendance agent uses a small local model by default: `qwen2.5:1.5b`. Instal
 - `GET /messages/images/received`: parent sees received images; HOD/counsellor see images they sent.
 - Voice endpoints under `/voice-messages` support upload, inbox, authenticated playback, Telugu/English transcription, and transcript review.
 
+### Versioned database migration setup
+Alembic configuration is now included under `backend/alembic.ini` and `backend/migrations/`. The environment loads the application's SQLAlchemy metadata, including the registered ORM models, and reads `DATABASE_URL`.
+
+From the `backend` directory after installing requirements:
+```powershell
+alembic revision --autogenerate -m "initial schema"
+```
+Review the generated migration carefully before applying it. In particular:
+- Compare every generated table, column, index, foreign key and constraint with the real database and source workbook requirements.
+- For an existing database already created by the application, do not blindly run the initial migration; first compare the actual schema and use `alembic stamp` only after confirming that the database exactly matches that revision.
+- Back up the database before any migration. Test both upgrade and restore on a copy of the database.
+- Apply approved migrations explicitly with `alembic upgrade head` before deploying the matching application version.
+- Never generate and apply migrations automatically on production startup.
+
+The application currently still calls `Base.metadata.create_all()` at startup for compatibility. This is not a substitute for Alembic and does not alter existing tables. The repository does not yet contain a reviewed initial schema revision, so production database migration readiness is **not complete**.
+
 ## Deployment and database safety
 - The API refuses to start if `JWT_SECRET_KEY` is missing, shorter than 32 characters, or still resembles a placeholder. Generate a unique value with `python -c "import secrets; print(secrets.token_urlsafe(48))"`.
 - Keep production secrets in the deployment platform's secret/environment settings. Never put real secrets in GitHub, Docker images, or committed `.env` files.
