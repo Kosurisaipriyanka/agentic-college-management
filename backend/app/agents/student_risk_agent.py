@@ -17,11 +17,13 @@ def assess_student_risk(db, student) -> dict:
     ]
     attendance_status = classify_student_attendance(attendance_records)
 
-    verified_active_backlogs = db.query(BacklogHistory).filter(
+    backlog_records = db.query(BacklogHistory).filter(
         BacklogHistory.student_id == student.id,
-        BacklogHistory.is_verified.is_(True),
-        BacklogHistory.status == "ACTIVE",
     ).all()
+    verified_active_backlogs = [
+        item for item in backlog_records
+        if item.is_verified is True and item.status == "ACTIVE"
+    ]
 
     credit_record = db.query(CreditProgress).filter(
         CreditProgress.student_id == student.id
