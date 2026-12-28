@@ -14,6 +14,15 @@ router=APIRouter(prefix="/hod/academics/courses",tags=["HOD Course Catalogue"])
 def normalize_course_code(value: str) -> str:
     return value.strip().upper()
 
+
+def normalize_course_text_fields(payload):
+    for field in ("course_name", "course_category", "course_type", "applicable_semester", "curriculum_version", "prerequisites"):
+        if payload.get(field) is not None:
+            payload[field] = payload[field].strip()
+    if "course_name" in payload and not payload["course_name"]:
+        raise HTTPException(status_code=422, detail="Course name cannot be blank.")
+    return payload
+
 class CourseCreate(BaseModel):
     course_code:str=Field(min_length=1,max_length=40)
     course_name:str=Field(min_length=1,max_length=240)
@@ -65,14 +74,11 @@ def create_course(data:CourseCreate,actor=Depends(require_role("hod"))):
             raise HTTPException(status_code=401, detail="HOD account not found.")
         payload = data.model_dump(exclude={"reason"})
         payload["course_code"] = normalized_code
-        payload["course_name"] = payload["course_name"].strip()
-        for field in ("course_category", "course_type", "applicable_semester", "curriculum_version"):
-            if payload[field] is not None:
-                payload[field] = payload[field].strip()
+        payload = normalize_course_text_fields(payload)
         course=AcademicCourse(**payload,is_active=True)
         db.add(course);db.flush()
         db.add(AcademicAuditLog(actor_user_id=user.id,action="CREATE",entity_type="COURSE",entity_id=course.id,
-            reason=data.reason,before_json=None,after_json=json.dumps(snapshot(course))))
+            reason=data.reason.strip(),before_json=None,after_json=json.dumps(snapshot(course))))
         db.commit()
         return {"course":snapshot(course)|{"id":course.id},"audit_recorded":True}
     finally:db.close()
@@ -85,10 +91,14 @@ def update_course(course_id:int,data:CourseUpdate,actor=Depends(require_role("ho
         if not course:raise HTTPException(status_code=404,detail="Course not found.")
         before=snapshot(course);changes=data.model_dump(exclude_unset=True,exclude={"reason"})
         if not changes:raise HTTPException(status_code=400,detail="No course fields supplied.")
+        if "course_name" in changes and changes["course_name"] is None:
+            raise HTTPException(status_code=422, detail="Course name cannot be null.")
+        changes = normalize_course_text_fields(changes)
         for key,value in changes.items():setattr(course,key,value)
         user=db.query(User).filter(User.user_id==actor["user_id"]).first()
+        if not user:raise HTTPException(status_code=401,detail="HOD account not found.")
         db.add(AcademicAuditLog(actor_user_id=user.id,action="UPDATE",entity_type="COURSE",entity_id=course.id,
-            reason=data.reason,before_json=json.dumps(before),after_json=json.dumps(snapshot(course))))
+            reason=data.reason.strip(),before_json=json.dumps(before),after_json=json.dumps(snapshot(course))))
         db.commit()
         return {"course":snapshot(course)|{"id":course.id},"audit_recorded":True}
     finally:db.close()
@@ -103,6 +113,7 @@ def archive_course(course_id:int,reason:str,actor=Depends(require_role("hod"))):
         if not course.is_active:return {"course_id":course.id,"status":"ALREADY_ARCHIVED"}
         before=snapshot(course);course.is_active=False
         user=db.query(User).filter(User.user_id==actor["user_id"]).first()
+        if not user:raise HTTPException(status_code=401,detail="HOD account not found.")
         db.add(AcademicAuditLog(actor_user_id=user.id,action="ARCHIVE",entity_type="COURSE",entity_id=course.id,
             reason=reason.strip(),before_json=json.dumps(before),after_json=json.dumps(snapshot(course))))
         db.commit()
