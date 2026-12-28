@@ -15,6 +15,7 @@ from app.models.message import Message
 from app.models.agent_message_draft import AgentMessageDraft
 from app.models.student_counsellor_assignment import StudentCounsellorAssignment
 from app.agents.attendance_agent import build_attendance_summary, draft_parent_message
+from app.agents.student_support_agent import answer_student_question
 from app.utils.auth_utils import get_current_user
 
 router = APIRouter(prefix="/agent", tags=["Agentic Attendance Workflow"])
@@ -22,6 +23,11 @@ router = APIRouter(prefix="/agent", tags=["Agentic Attendance Workflow"])
 
 class ReviewRequest(BaseModel):
     note: str = Field(default="", max_length=1000)
+
+
+class StudentSupportQuestion(BaseModel):
+    registration_number: str = Field(min_length=1, max_length=50)
+    question: str = Field(min_length=1, max_length=500)
 
 
 def get_db():
@@ -205,3 +211,21 @@ def reject_draft(draft_id: int, data: ReviewRequest, actor=Depends(get_current_u
     draft.review_note = data.note.strip() or None
     db.commit()
     return {"message": "Draft rejected; no message was sent", "draft_id": draft.id, "status": draft.status}
+
+
+
+@router.post("/student-support/ask")
+def ask_student_support(
+    data: StudentSupportQuestion,
+    actor=Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Answer a student's or authorized stakeholder's question from persisted records."""
+    question = data.question.strip()
+    if not question:
+        raise HTTPException(status_code=422, detail="Question cannot be blank")
+    student = authorized_student(db, data.registration_number.strip(), actor)
+    result = answer_student_question(db, student, question)
+    result["student_id"] = student.student_id
+    result["note"] = "Answers use imported or verified records only. Missing values are not estimated."
+    return result
