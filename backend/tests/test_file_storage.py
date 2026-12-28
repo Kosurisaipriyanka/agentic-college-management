@@ -108,3 +108,21 @@ def test_supabase_network_errors_are_reported_as_storage_errors(monkeypatch):
     monkeypatch.setattr(file_storage.requests, "delete", fail_request)
     with pytest.raises(file_storage.StorageError, match="delete request failed"):
         file_storage.delete_file("images/a.png")
+
+
+def test_supabase_upload_can_enable_upsert_for_migration(monkeypatch):
+    monkeypatch.setenv("STORAGE_BACKEND", "supabase")
+    monkeypatch.setenv("SUPABASE_URL", "https://project.supabase.co")
+    monkeypatch.setenv("SUPABASE_SERVICE_ROLE_KEY", "test-service-role-key")
+    captured = {}
+
+    class Response:
+        status_code = 200
+
+    def fake_post(_url, **kwargs):
+        captured.update(kwargs)
+        return Response()
+
+    monkeypatch.setattr(file_storage.requests, "post", fake_post)
+    file_storage.store_file("images/old.png", b"image", "image/png", upsert=True)
+    assert captured["headers"]["x-upsert"] == "true"
