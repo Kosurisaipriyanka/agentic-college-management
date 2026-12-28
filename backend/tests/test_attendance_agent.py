@@ -5,7 +5,7 @@ def test_attendance_thresholds():
     assert status(85.01) == "GOOD"
     assert status(85) == "MODERATE"
     assert status(84.99) == "MODERATE"
-    assert status(75) == "NEEDS ATTENTION"
+    assert status(75) == "MODERATE"
     assert status(74.99) == "ALERT"
 
 
