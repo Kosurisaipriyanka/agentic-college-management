@@ -50,6 +50,15 @@ def answer_student_question(db, student, question: str) -> dict:
         return {"agent": "student_support", "topic": "attendance", "answer": answer,
                 "source": "attendance_records", "grounded": True, "data": summary}
 
+    if not _contains_any(normalized, ("credit", "credits", "mark", "grade", "result", "backlog", "detention", "profile", "semester", "specialization", "cgpa", "department", "year")):
+        return {
+            "agent": "student_support",
+            "topic": "general",
+            "answer": "I can help with attendance, verified credits, marks and result records, backlog history, or your academic profile. Please ask about one of these topics.",
+            "source": "guidance",
+            "grounded": True,
+        }
+
     record = build_student_academic_record(db, student)
     if _contains_any(normalized, ("credit", "credits")):
         credits = record.get("credits") or {}
