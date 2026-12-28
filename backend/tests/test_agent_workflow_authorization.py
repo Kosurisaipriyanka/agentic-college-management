@@ -252,3 +252,20 @@ def test_secondary_counsellor_role_does_not_grant_access_without_assignment():
     with pytest.raises(HTTPException) as exc:
         authorized_student(db, student.student_id, actor)
     assert exc.value.status_code == 403
+
+
+def test_secondary_hod_role_can_access_iot_agent_record_and_reports():
+    from app.routes.agent_workflow import require_hod_actor
+    student = make_student()
+    actor = {"role": "parent", "roles": ["parent", "hod"], "user_id": "DUAL-HOD"}
+    assert authorized_student(FakeDB({Student: student}), student.student_id, actor) is student
+    assert require_hod_actor(actor) is actor
+
+
+def test_secondary_hod_role_still_cannot_access_other_department():
+    student = make_student()
+    student.department = "CSE"
+    actor = {"role": "parent", "roles": ["parent", "hod"], "user_id": "DUAL-HOD"}
+    with pytest.raises(HTTPException) as exc:
+        authorized_student(FakeDB({Student: student}), student.student_id, actor)
+    assert exc.value.status_code == 403
