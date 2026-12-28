@@ -18,6 +18,7 @@ from app.agents.attendance_agent import build_attendance_summary, draft_parent_m
 from app.agents.orchestrator_agent import orchestrate_student_question
 from app.agents.student_risk_agent import assess_student_risk
 from app.agents.department_reporting_agent import build_department_report
+from app.agents.course_tutor_agent import build_course_learning_guidance
 from app.utils.auth_utils import get_current_user
 
 router = APIRouter(prefix="/agent", tags=["Agentic Attendance Workflow"])
@@ -28,6 +29,11 @@ class ReviewRequest(BaseModel):
 
 
 class StudentSupportQuestion(BaseModel):
+    registration_number: str = Field(min_length=1, max_length=50)
+    question: str = Field(min_length=1, max_length=500)
+
+
+class CourseTutorQuestion(BaseModel):
     registration_number: str = Field(min_length=1, max_length=50)
     question: str = Field(min_length=1, max_length=500)
 
@@ -276,3 +282,21 @@ def department_report(actor=Depends(get_current_user), db: Session = Depends(get
     report["department"] = "Internet of Things"
     report["generated_from"] = "persisted academic and attendance records"
     return report
+
+
+
+@router.post("/tutor/ask")
+def ask_course_tutor(
+    data: CourseTutorQuestion,
+    actor=Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Provide course-specific learning guidance from authorized academic records."""
+    question = data.question.strip()
+    if not question:
+        raise HTTPException(status_code=422, detail="Question cannot be blank")
+    student = authorized_student(db, data.registration_number.strip(), actor)
+    result = build_course_learning_guidance(db, student, question)
+    result["student_id"] = student.student_id
+    result["note"] = "Use the official syllabus and faculty guidance. Registration is not course completion; missing marks are not estimated."
+    return result
