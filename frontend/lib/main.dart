@@ -592,7 +592,7 @@ class _DashboardPageState extends State<DashboardPage> {
       ...raw.whereType<Map>().map((item) {
         final s = Map<String, dynamic>.from(item);
         final p = (s['attendance_percentage'] as num?)?.toDouble() ?? 0;
-        final color = p >= 85 ? Colors.green : p >= 75 ? Colors.orange : Colors.red;
+        final color = p > 85 ? Colors.green : p >= 75 ? Colors.orange : Colors.red;
         return Card(child: ListTile(
           leading: Icon(Icons.menu_book, color: color),
           title: Text((s['subject_name'] ?? s['subject_code'] ?? 'Subject').toString()),
@@ -867,9 +867,9 @@ class _DashboardPageState extends State<DashboardPage> {
             final attendance = s['overall_attendance'];
             final pct = attendance is num ? attendance.toDouble() : null;
             final status = pct == null ? 'NOT AVAILABLE'
-                : pct >= 85 ? 'GOOD' : pct >= 75 ? 'NEEDS ATTENTION' : 'ALERT';
+                : pct > 85 ? 'GOOD' : pct >= 75 ? 'NEEDS ATTENTION' : 'ALERT';
             final color = pct == null ? const Color(0xFF64748B)
-                : pct >= 85 ? const Color(0xFF16804A)
+                : pct > 85 ? const Color(0xFF16804A)
                 : pct >= 75 ? const Color(0xFFB86A08) : const Color(0xFFC62828);
             return Container(
               margin: const EdgeInsets.only(top: 8),
@@ -957,7 +957,7 @@ class _DashboardPageState extends State<DashboardPage> {
       Row(children: [
         metric('Total students', total.toString(), Icons.groups_2_outlined, const Color(0xFF2457C5)),
         const SizedBox(width: 10),
-        metric('Risk students (<85% in any subject)', alertCount.toString(), Icons.warning_amber_rounded, const Color(0xFFC62828)),
+        metric('Risk students (≤85% in any subject)', alertCount.toString(), Icons.warning_amber_rounded, const Color(0xFFC62828)),
       ]),
       const SizedBox(height: 14),
       const Text('Students by year', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Color(0xFF172B4D))),
