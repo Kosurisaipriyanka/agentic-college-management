@@ -44,7 +44,7 @@ def validate_roster_dataframe(df, required_columns, label):
     missing = sorted(set(required_columns) - set(df.columns))
     if missing:
         raise ValueError("Missing required columns: " + ", ".join(missing))
-    non_blank_rows = df.replace(r"^\\s*$", pd.NA, regex=True).dropna(how="all")
+    non_blank_rows = df.replace(r"^\s*$", pd.NA, regex=True).dropna(how="all")
     if non_blank_rows.empty:
         raise ValueError(f"{label} worksheet contains no data rows")
 
