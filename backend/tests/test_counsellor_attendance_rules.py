@@ -2,6 +2,7 @@ from app.routes.counsellor_attendance import (
     attendance_percentage,
     subject_status,
     student_status,
+    is_risk_student,
 )
 
 
@@ -36,3 +37,9 @@ def test_student_status_uses_worst_subject():
     assert student_status([
         {"attendance_percentage": None},
     ]) == "NO DATA"
+
+
+def test_risk_student_includes_exactly_85_percent_but_not_above():
+    assert is_risk_student([{"attendance_percentage": 85.0}]) is True
+    assert is_risk_student([{"attendance_percentage": 85.01}]) is False
+    assert is_risk_student([{"attendance_percentage": None}]) is False
