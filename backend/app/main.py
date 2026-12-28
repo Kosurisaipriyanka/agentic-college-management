@@ -36,12 +36,13 @@ from app.routes.counsellor_mapping_import import router as counsellor_mapping_im
 from app.routes.master_import_preview import router as master_import_preview_router
 from app.services import academic_category_service
 from app.services.health_service import database_is_ready
+from app.utils.deployment_config import parse_cors_origins
 import app.models
 
 # Create missing tables at startup. Existing tables are not dropped or migrated.
 Base.metadata.create_all(bind=engine)
 
-cors_origins = [origin.strip() for origin in os.getenv("CORS_ALLOWED_ORIGINS", "").split(",") if origin.strip()]
+cors_origins = parse_cors_origins(os.getenv("CORS_ALLOWED_ORIGINS"))
 
 app = FastAPI(
     title="Agentic College Management System",
