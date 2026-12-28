@@ -1,4 +1,7 @@
+import os
+
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 from app.database import Base, engine
 
 from app.models.user import User
@@ -37,10 +40,20 @@ import app.models
 # Create missing tables at startup. Existing tables are not dropped or migrated.
 Base.metadata.create_all(bind=engine)
 
+cors_origins = [origin.strip() for origin in os.getenv("CORS_ALLOWED_ORIGINS", "").split(",") if origin.strip()]
+
 app = FastAPI(
     title="Agentic College Management System",
     version="1.0.0"
 )
+if cors_origins:
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=cors_origins,
+        allow_credentials=True,
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+        allow_headers=["Authorization", "Content-Type"],
+    )
 app.include_router(attendance_router)
 # Test-data endpoints are deliberately not mounted in the application.
 app.include_router(auth_router)
