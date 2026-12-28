@@ -49,10 +49,11 @@ def build_department_report(student_risk_rows: list[dict]) -> dict:
             backlog_students += 1
             year["verified_active_backlog_students"] += 1
 
-        credits = row.get("credit_progress") or {}
-        if credits.get("status") != "VERIFIED":
+        credits = row.get("credit_progress")
+        if not isinstance(credits, dict) or credits.get("status") != "VERIFIED":
             credit_pending += 1
-        if row.get("signals"):
+        signals = row.get("signals")
+        if isinstance(signals, list) and signals:
             students_with_signals += 1
 
     return {
