@@ -201,3 +201,15 @@ def test_hod_only_agent_report_guard_accepts_hod():
 
     actor = {"role": "hod", "user_id": "HOD"}
     assert require_hod_actor(actor) is actor
+
+
+def test_hod_cannot_access_student_with_missing_department():
+    student = make_student()
+    student.department = None
+    with pytest.raises(HTTPException) as exc:
+        authorized_student(
+            FakeDB({Student: student}),
+            student.student_id,
+            {"role": "hod", "user_id": "HOD"},
+        )
+    assert exc.value.status_code == 403
