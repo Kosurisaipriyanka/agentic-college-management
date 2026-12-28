@@ -91,7 +91,7 @@ class _HodToolsState extends State<HodTools> {
         TextField(controller: creditStudent, decoration: const InputDecoration(labelText: 'Student registration number')),
         DropdownButtonFormField<String>(value: program, decoration: const InputDecoration(labelText: 'Program'), items: const [
           DropdownMenuItem(value: 'REGULAR', child: Text('Regular · 165 credits')),
-          DropdownMenuItem(value: 'HONORS', child: Text('Honors · 185 credits')),
+          DropdownMenuItem(value: 'HONORS', child: Text('Honors · 190 credits')),
         ], onChanged: (value) { if (value != null) setState(() => program = value); }),
         TextField(controller: credits, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Verified completed credits')),
         const SizedBox(height: 8), FilledButton(onPressed: saveCredits, child: const Text('Save verified credits'))
