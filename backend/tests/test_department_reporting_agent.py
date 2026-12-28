@@ -84,3 +84,16 @@ def test_department_report_handles_missing_or_malformed_optional_evidence():
     assert report["total_students"] == 2
     assert report["credit_progress_pending_verification"] == 2
     assert report["students_with_signals"] == 0
+
+
+def test_department_report_ignores_fractional_and_non_finite_backlog_counts():
+    report = build_department_report([
+        {"year": 2, "verified_active_backlog_count": 1.5},
+        {"year": 2, "verified_active_backlog_count": float("nan")},
+        {"year": 2, "verified_active_backlog_count": float("inf")},
+        {"year": 2, "verified_active_backlog_count": -2},
+        {"year": 2, "verified_active_backlog_count": True},
+        {"year": 2, "verified_active_backlog_count": "3"},
+    ])
+    assert report["verified_active_backlog_records"] == 3
+    assert report["verified_active_backlog_students"] == 1
