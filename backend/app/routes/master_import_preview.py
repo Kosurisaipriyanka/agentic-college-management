@@ -1,3 +1,4 @@
+import math
 from io import BytesIO
 from pathlib import Path
 
@@ -142,8 +143,12 @@ async def preview_master_workbook(
             percentage = float(row["attendance_percentage"])
             if not student_id or not course_code:
                 raise ValueError("student ID or course code is blank")
+            if not all(math.isfinite(value) for value in (conducted, attended, percentage)):
+                raise ValueError("attendance values must be finite numbers")
             if conducted < 0 or attended < 0 or attended > conducted:
                 raise ValueError("invalid conducted/attended class counts")
+            if not conducted.is_integer() or not attended.is_integer():
+                raise ValueError("conducted/attended class counts must be whole numbers")
             if not 0 <= percentage <= 100:
                 raise ValueError("attendance percentage must be between 0 and 100")
         except (TypeError, ValueError):
