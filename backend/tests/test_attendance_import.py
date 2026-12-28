@@ -65,3 +65,16 @@ def test_attendance_import_accepts_valid_rows():
         "attendance_percentage": 88.5,
     }])
     validate_attendance_dataframe(frame)
+
+
+
+def test_attendance_import_rejects_whitespace_only_rows():
+    import pandas as pd
+
+    frame = pd.DataFrame([{
+        "student_uni_id": "   ",
+        "coursecode": " ",
+        "attendance_percentage": "",
+    }])
+    with pytest.raises(ValueError, match="no data rows"):
+        validate_attendance_dataframe(frame)
