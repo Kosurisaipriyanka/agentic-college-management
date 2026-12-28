@@ -41,6 +41,48 @@ class _AgentReviewWidgetState extends State<AgentReviewWidget> {
     } catch (e) { notice(e.toString().replaceFirst('Exception: ', '')); }
   }
 
+  Widget attendanceEvidence(Map<String, dynamic> draft) {
+    final raw = draft['verified_summary'];
+    if (raw is! Map) {
+      return const Text('Verified attendance summary is unavailable. Do not approve until the source records are checked.');
+    }
+    final summary = Map<String, dynamic>.from(raw);
+    final subjects = summary['subjects'] is List
+        ? (summary['subjects'] as List).whereType<Map>()
+            .map((item) => Map<String, dynamic>.from(item)).toList()
+        : <Map<String, dynamic>>[];
+    final overall = summary['overall_attendance'];
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surface,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('Verified attendance facts', style: TextStyle(fontWeight: FontWeight.w700)),
+        const SizedBox(height: 4),
+        Text('Overall: ${overall == null ? 'Unavailable' : '${overall.toString()}%'} · '
+          '${summary['classes_attended'] ?? 0}/${summary['classes_conducted'] ?? 0} classes · '
+          '${summary['overall_status'] ?? 'NO DATA'}'),
+        const Divider(),
+        if (subjects.isEmpty) const Text('No subject attendance records available.'),
+        ...subjects.map((subject) => Padding(
+          padding: const EdgeInsets.symmetric(vertical: 3),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(child: Text((subject['subject_name'] ?? subject['subject_code'] ?? 'Subject').toString())),
+            Text('${subject['attendance_percentage'] == null ? 'N/A' : '${subject['attendance_percentage']}%'}'
+              ' · ${subject['classes_attended'] ?? 0}/${subject['classes_conducted'] ?? 0}'),
+            const SizedBox(width: 6),
+            Text((subject['status'] ?? 'NO DATA').toString(),
+              style: const TextStyle(fontWeight: FontWeight.w600)),
+          ]),
+        )),
+      ]),
+    );
+  }
+
   Future<void> reviewDraft(Map<String, dynamic> draft, bool approve) async {
     final id = draft['draft_id'];
     try {
@@ -71,8 +113,10 @@ class _AgentReviewWidgetState extends State<AgentReviewWidget> {
               style: Theme.of(context).textTheme.titleSmall),
             const SizedBox(height: 6),
             Text((draft['draft_text'] ?? '').toString()),
-            const SizedBox(height: 6),
-            const Text('Verify the attendance figures before approving. Approval sends this exact draft to the linked parent.'),
+            const SizedBox(height: 10),
+            attendanceEvidence(draft),
+            const SizedBox(height: 8),
+            const Text('Compare these figures with the source records before approving. Approval sends this exact draft to the linked parent.'),
             const SizedBox(height: 8),
             Wrap(spacing: 8, children: [
               FilledButton.icon(onPressed: () => reviewDraft(draft, true), icon: const Icon(Icons.check), label: const Text('Approve and send')),
