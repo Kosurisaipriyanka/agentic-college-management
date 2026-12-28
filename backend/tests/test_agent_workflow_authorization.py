@@ -213,3 +213,42 @@ def test_hod_cannot_access_student_with_missing_department():
             {"role": "hod", "user_id": "HOD"},
         )
     assert exc.value.status_code == 403
+
+
+def test_secondary_counsellor_role_can_access_assigned_student_agent_record():
+    student = make_student()
+    db = FakeDB({
+        Student: student,
+        User: SimpleNamespace(id=400),
+        Counsellor: SimpleNamespace(id=40, user_id=400),
+        StudentCounsellorAssignment: SimpleNamespace(student_id=student.id, counsellor_id=40),
+    })
+    actor = {"role": "parent", "roles": ["parent", "counsellor"], "user_id": "DUAL"}
+    assert authorized_student(db, student.student_id, actor) is student
+
+
+def test_secondary_counsellor_role_can_review_assigned_student_draft():
+    student = make_student()
+    reviewer = SimpleNamespace(id=400)
+    db = FakeDB({
+        Student: student,
+        User: reviewer,
+        Counsellor: SimpleNamespace(id=40, user_id=400),
+        StudentCounsellorAssignment: SimpleNamespace(student_id=student.id, counsellor_id=40),
+    })
+    actor = {"role": "parent", "roles": ["parent", "counsellor"], "user_id": "DUAL"}
+    assert require_staff_for_student(db, student, actor) is reviewer
+
+
+def test_secondary_counsellor_role_does_not_grant_access_without_assignment():
+    student = make_student()
+    db = FakeDB({
+        Student: student,
+        User: SimpleNamespace(id=400),
+        Counsellor: SimpleNamespace(id=40, user_id=400),
+        StudentCounsellorAssignment: None,
+    })
+    actor = {"role": "parent", "roles": ["parent", "counsellor"], "user_id": "DUAL"}
+    with pytest.raises(HTTPException) as exc:
+        authorized_student(db, student.student_id, actor)
+    assert exc.value.status_code == 403
