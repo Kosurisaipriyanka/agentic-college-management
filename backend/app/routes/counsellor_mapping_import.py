@@ -25,7 +25,7 @@ def _validate_mapping_dataframe(df):
     missing = sorted(required - set(df.columns))
     if missing:
         raise ValueError("Mapping sheet is missing required columns: " + ", ".join(missing))
-    non_blank_rows = df.replace(r"^\\s*$", pd.NA, regex=True).dropna(how="all")
+    non_blank_rows = df.replace(r"^\s*$", pd.NA, regex=True).dropna(how="all")
     if non_blank_rows.empty:
         raise ValueError("Mapping sheet contains no student assignments")
 
