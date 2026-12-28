@@ -11,7 +11,7 @@ from app.models.user import User
 
 
 def status(p):
-    if p >= 85:
+    if p > 85:
         return "GOOD"
     if p >= 75:
         return "NEEDS ATTENTION"
@@ -47,17 +47,17 @@ def build_attendance_summary(db: Session, student: Student):
 
 
 def draft_parent_message(summary):
-    low = [s for s in summary["subjects"] if s["attendance_percentage"] < 85]
+    low = [s for s in summary["subjects"] if s["attendance_percentage"] <= 85]
     names = ", ".join(
         f'{s["subject_name"]} ({s["attendance_percentage"]}%)' for s in low
-    ) or "no subjects below 85%"
+    ) or "no subjects at or below 85%"
     fallback = (
         f'Attendance update for {summary.get("student_name") or summary["student_id"]}: '
         f'overall attendance is {summary["overall_attendance"]}%. Please review: {names}.'
     )
 
     # A template is enough for healthy attendance; avoid starting an LLM unnecessarily.
-    needs_attention = summary.get("overall_attendance", 0) < 85 or bool(low)
+    needs_attention = summary.get("overall_attendance", 0) <= 85 or bool(low)
     if not needs_attention:
         return {
             "draft": fallback,
