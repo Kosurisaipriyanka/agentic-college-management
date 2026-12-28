@@ -64,6 +64,14 @@ def has_subject_at_or_below_threshold(records, threshold=85):
         for record in records
     )
 
+
+def has_subject_below_threshold(records, threshold=75):
+    """Whether any valid subject is strictly below a low-attendance threshold."""
+    return any(
+        (value := attendance_percentage(record)) is not None and value < threshold
+        for record in records
+    )
+
 def get_iot_students(db):
     """Get students from the IoT department using either department name."""
     return db.query(Student).filter(
@@ -268,7 +276,7 @@ def get_risk_students(
                 risk_subjects = [
                     record for record in attendance_records
                     if (attendance_percentage(record) is not None)
-                    and attendance_percentage(record) < 85
+                    and attendance_percentage(record) <= 85
                 ]
                 risk_students.append({
                     "student_id": student.student_id,
@@ -303,7 +311,7 @@ def get_academic_risk(
             records = db.query(Attendance).filter(Attendance.student_id == student.id).all()
             overall = calculate_overall_attendance(records)
             has_attendance = any(
-                (record.classes_conducted or 0) > 0 for record in records
+                attendance_percentage(record) is not None for record in records
             )
             if has_subject_below_threshold(records, threshold=75):
                 risk_students.append({
