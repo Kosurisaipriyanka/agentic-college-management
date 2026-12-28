@@ -266,7 +266,6 @@ def get_conversation(
     finally:
         db.close()
 
-IMAGE_DIR = Path(__file__).resolve().parents[2] / "uploads" / "images"
 MAX_IMAGE_BYTES = 5 * 1024 * 1024
 IMAGE_MEDIA_TYPES = {
     ".png": "image/png",
@@ -370,8 +369,11 @@ async def send_image_message(
         raise
     except Exception:
         db.rollback()
-        if saved_path and saved_path.exists():
-            saved_path.unlink()
+        if stored_key:
+            try:
+                delete_file(stored_key)
+            except StorageError:
+                pass
         raise HTTPException(status_code=500, detail="Could not send image message")
     finally:
         await image_file.close()
