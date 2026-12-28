@@ -15,7 +15,8 @@ router = APIRouter(prefix="/counsellor", tags=["Counsellor Dashboard"])
 
 
 def get_status(percentage: float):
-    if percentage >= 85:
+    # Match the HOD, parent, and student dashboard boundaries.
+    if percentage > 85:
         return "GOOD"
     if percentage >= 75:
         return "NEEDS ATTENTION"
