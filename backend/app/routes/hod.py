@@ -168,7 +168,7 @@ def hod_dashboard(
 
             for record in attendance_records:
                 percentage = attendance_percentage(record)
-                if percentage is not None and percentage < 85:
+                if percentage is not None and percentage <= 85:
                     subject = db.query(Subject).filter(
                         Subject.id == record.subject_id
                     ).first()
@@ -310,9 +310,6 @@ def get_academic_risk(
             user = db.query(User).filter(User.id == student.user_id).first()
             records = db.query(Attendance).filter(Attendance.student_id == student.id).all()
             overall = calculate_overall_attendance(records)
-            has_attendance = any(
-                attendance_percentage(record) is not None for record in records
-            )
             if has_subject_below_threshold(records, threshold=75):
                 risk_students.append({
                     "student_id": student.student_id,
