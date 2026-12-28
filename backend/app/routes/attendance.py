@@ -45,6 +45,14 @@ ATTENDED_COLUMNS = [
 ]
 
 
+def validate_attendance_dataframe(df):
+    missing_columns = [column for column in REQUIRED_COLUMNS if column not in df.columns]
+    if missing_columns:
+        raise ValueError("Required columns are missing: " + ", ".join(missing_columns))
+    if df.empty or df.dropna(how="all").empty:
+        raise ValueError("Attendance worksheet contains no data rows")
+
+
 def validate_class_count_columns(available_columns):
     """Require matching class-count columns so weighted attendance stays valid."""
     available = set(available_columns)
@@ -178,19 +186,10 @@ async def upload_attendance(
             for column in df.columns
         ]
 
-        missing_columns = [
-            column for column in REQUIRED_COLUMNS
-            if column not in df.columns
-        ]
-
-        if missing_columns:
-            raise HTTPException(
-                status_code=400,
-                detail={
-                    "message": "Required columns are missing",
-                    "missing_columns": missing_columns
-                }
-            )
+        try:
+            validate_attendance_dataframe(df)
+        except ValueError as validation_error:
+            raise HTTPException(status_code=400, detail=str(validation_error))
 
         try:
             validate_class_count_columns(df.columns)
