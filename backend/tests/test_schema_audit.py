@@ -57,3 +57,32 @@ def test_schema_audit_reports_type_nullability_and_primary_key_differences():
     assert "sample" in report["column_definition_differences"]
     assert "id" in report["column_definition_differences"]["sample"]
     assert "name" in report["column_definition_differences"]["sample"]
+
+
+def test_schema_audit_reports_missing_foreign_key_index_and_unique_constraint():
+    engine = create_engine("sqlite:///:memory:")
+    expected = MetaData()
+    parent = Table("parent", expected, Column("id", Integer, primary_key=True))
+    Table(
+        "child", expected,
+        Column("id", Integer, primary_key=True),
+        Column("parent_id", Integer),
+        Column("code", String),
+        __import__("sqlalchemy").ForeignKeyConstraint(["parent_id"], ["parent.id"]),
+        __import__("sqlalchemy").UniqueConstraint("code", name="uq_child_code"),
+        __import__("sqlalchemy").Index("ix_child_parent_id", "parent_id"),
+    )
+    actual = MetaData()
+    Table("parent", actual, Column("id", Integer, primary_key=True))
+    Table(
+        "child", actual,
+        Column("id", Integer, primary_key=True),
+        Column("parent_id", Integer),
+        Column("code", String),
+    )
+    actual.create_all(engine)
+
+    report = audit_schema(engine, expected)
+    assert "child" in report["missing_foreign_keys"]
+    assert "child" in report["missing_indexes"]
+    assert "child" in report["unique_constraint_differences"]
