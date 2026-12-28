@@ -25,3 +25,14 @@ def test_counsellor_mapping_accepts_required_columns_and_rows():
         "counsellor_employee_id": "1234",
     }])
     _validate_mapping_dataframe(frame)
+
+
+
+def test_counsellor_mapping_rejects_whitespace_only_rows():
+    frame = pd.DataFrame([{
+        "student_id": " ",
+        "counsellor_name": "   ",
+        "counsellor_employee_id": "",
+    }])
+    with pytest.raises(ValueError, match="no student assignments"):
+        _validate_mapping_dataframe(frame)
