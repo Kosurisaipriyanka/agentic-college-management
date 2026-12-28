@@ -1,3 +1,4 @@
+import json
 import secrets
 from io import BytesIO
 from pathlib import Path
@@ -10,6 +11,7 @@ from app.database import SessionLocal
 from app.models.counsellor import Counsellor
 from app.models.student import Student
 from app.models.student_counsellor_assignment import StudentCounsellorAssignment
+from app.models.academic_audit_log import AcademicAuditLog
 from app.models.user import User
 from app.utils.auth_utils import require_role
 
@@ -64,6 +66,10 @@ async def import_counsellor_mapping(
     errors = []
     seen_students = set()
     try:
+        actor = db.query(User).filter(User.user_id == current_user["user_id"]).first()
+        if not actor:
+            raise HTTPException(status_code=401, detail="HOD account not found")
+
         for index, row in df.iterrows():
             row_number = index + 2
             student_id = _normalize(row.get("student_id"))
@@ -137,10 +143,49 @@ async def import_counsellor_mapping(
             ).first()
             if existing:
                 if existing.counsellor_id != profile.id:
+                    previous_counsellor = db.query(Counsellor).filter(
+                        Counsellor.id == existing.counsellor_id
+                    ).first()
+                    existing_counsellor_user = db.query(User).filter(
+                        User.id == previous_counsellor.user_id
+                    ).first() if previous_counsellor else None
+                    before = {
+                        "student_id": student.student_id,
+                        "counsellor_user_id": existing_counsellor_user.user_id if existing_counsellor_user else None,
+                    }
                     existing.counsellor_id = profile.id
+                    db.flush()
+                    db.add(AcademicAuditLog(
+                        actor_user_id=actor.id,
+                        action="UPDATE",
+                        entity_type="STUDENT_COUNSELLOR_ASSIGNMENT",
+                        entity_id=existing.id,
+                        reason=f"Imported from Student_Counsellor_Map workbook: {filename}",
+                        before_json=json.dumps(before, ensure_ascii=False),
+                        after_json=json.dumps({
+                            "student_id": student.student_id,
+                            "counsellor_user_id": employee_id,
+                        }, ensure_ascii=False),
+                    ))
                     updated_assignments += 1
             else:
-                db.add(StudentCounsellorAssignment(student_id=student.id, counsellor_id=profile.id))
+                assignment = StudentCounsellorAssignment(
+                    student_id=student.id, counsellor_id=profile.id
+                )
+                db.add(assignment)
+                db.flush()
+                db.add(AcademicAuditLog(
+                    actor_user_id=actor.id,
+                    action="CREATE",
+                    entity_type="STUDENT_COUNSELLOR_ASSIGNMENT",
+                    entity_id=assignment.id,
+                    reason=f"Imported from Student_Counsellor_Map workbook: {filename}",
+                    before_json=None,
+                    after_json=json.dumps({
+                        "student_id": student.student_id,
+                        "counsellor_user_id": employee_id,
+                    }, ensure_ascii=False),
+                ))
                 created_assignments += 1
 
         db.commit()
