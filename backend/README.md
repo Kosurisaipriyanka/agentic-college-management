@@ -182,3 +182,14 @@ uvicorn app.main:app --host 0.0.0.0 --port $PORT
 ```
 
 The hosting provider must supply a persistent database, durable uploaded-file storage, HTTPS and environment variables. Confirm its current free-tier limits before choosing it; free hosting may sleep, impose usage limits, or remove ephemeral files.
+
+
+## Image and voice message storage
+
+Image and voice uploads use `app/services/file_storage.py`.
+
+- Local development defaults to `STORAGE_BACKEND=local` and stores objects below `backend/uploads` (or `UPLOAD_ROOT` when configured).
+- Hosted deployments should use `STORAGE_BACKEND=supabase` with a private Supabase Storage bucket, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, and `SUPABASE_STORAGE_BUCKET`.
+- The service-role key is server-only. Never place it in Flutter, commit it, or return public media URLs.
+- API routes authorize the sender/receiver before reading private object bytes. Existing database paths under `uploads/images/` and `uploads/voice_messages/` are mapped to the corresponding object keys for backward compatibility.
+- Configure the private bucket before enabling Supabase storage. Keep local storage for development only; the hosted API filesystem is ephemeral.
