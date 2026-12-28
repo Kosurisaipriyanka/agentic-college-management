@@ -4,6 +4,7 @@ import pytest
 from fastapi import HTTPException
 
 from app.models.user import User
+from app.models.student import Student
 from app.models.parent import Parent
 from app.models.parent_student_link import ParentStudentLink
 from app.models.counsellor import Counsellor
@@ -42,6 +43,7 @@ def test_parent_can_access_linked_child_in_agent_workflow():
     parent = SimpleNamespace(id=30, user_id=300, student_id=10)
     link = SimpleNamespace(parent_id=30, student_id=student.id)
     db = FakeDB({
+        Student: student,
         User: parent_user,
         Parent: parent,
         ParentStudentLink: link,
@@ -53,6 +55,7 @@ def test_parent_can_access_linked_child_in_agent_workflow():
 def test_parent_cannot_access_unlinked_child_in_agent_workflow():
     student = make_student()
     db = FakeDB({
+        Student: student,
         User: SimpleNamespace(id=300),
         Parent: SimpleNamespace(id=30, user_id=300, student_id=10),
         ParentStudentLink: None,
@@ -69,6 +72,7 @@ def test_assigned_counsellor_can_access_student_in_agent_workflow():
     counsellor = SimpleNamespace(id=40, user_id=400)
     assignment = SimpleNamespace(student_id=student.id, counsellor_id=40)
     db = FakeDB({
+        Student: student,
         User: counsellor_user,
         Counsellor: counsellor,
         StudentCounsellorAssignment: assignment,
@@ -80,6 +84,7 @@ def test_assigned_counsellor_can_access_student_in_agent_workflow():
 def test_unassigned_counsellor_cannot_access_student_in_agent_workflow():
     student = make_student()
     db = FakeDB({
+        Student: student,
         User: SimpleNamespace(id=400),
         Counsellor: SimpleNamespace(id=40, user_id=400),
         StudentCounsellorAssignment: None,
