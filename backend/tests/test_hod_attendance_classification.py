@@ -121,3 +121,26 @@ def test_hod_attendance_risk_includes_exactly_85_percent():
     assert has_subject_at_or_below_threshold([record(85, conducted=100, attended=85)]) is True
     assert has_subject_at_or_below_threshold([record(85, conducted=100, attended=86)]) is False
     assert has_subject_at_or_below_threshold([record(85, conducted=0, attended=0)]) is False
+
+
+def test_hod_low_attendance_helper_uses_strict_below_75_boundary():
+    from app.routes.hod import has_subject_below_threshold
+
+    assert has_subject_below_threshold([record(74, conducted=100, attended=74)]) is True
+    assert has_subject_below_threshold([record(75, conducted=100, attended=75)]) is False
+    assert has_subject_below_threshold([record(90, conducted=0, attended=0)]) is False
+
+
+def test_hod_risk_subject_count_includes_exactly_85_percent():
+    from app.routes.hod import attendance_percentage
+
+    records = [
+        record(85, conducted=100, attended=85),
+        record(84, conducted=100, attended=84),
+        record(86, conducted=100, attended=86),
+    ]
+    risk_subjects = [
+        item for item in records
+        if attendance_percentage(item) is not None and attendance_percentage(item) <= 85
+    ]
+    assert len(risk_subjects) == 2
