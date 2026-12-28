@@ -370,6 +370,14 @@ async def send_image_message(
             except StorageError:
                 pass
         raise
+    except StorageError as exc:
+        db.rollback()
+        if stored_key:
+            try:
+                delete_file(stored_key)
+            except StorageError:
+                pass
+        raise HTTPException(status_code=503, detail="Image storage is unavailable") from exc
     except Exception:
         db.rollback()
         if stored_key:
