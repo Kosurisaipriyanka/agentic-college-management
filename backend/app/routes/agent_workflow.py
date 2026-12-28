@@ -16,6 +16,7 @@ from app.models.agent_message_draft import AgentMessageDraft
 from app.models.student_counsellor_assignment import StudentCounsellorAssignment
 from app.agents.attendance_agent import build_attendance_summary, draft_parent_message
 from app.agents.orchestrator_agent import orchestrate_student_question
+from app.agents.student_risk_agent import assess_student_risk
 from app.utils.auth_utils import get_current_user
 
 router = APIRouter(prefix="/agent", tags=["Agentic Attendance Workflow"])
@@ -229,3 +230,28 @@ def ask_student_support(
     result["student_id"] = student.student_id
     result["note"] = "Answers use imported or verified records only. Missing values are not estimated."
     return result
+
+
+
+@router.get("/risk/overview")
+def student_risk_overview(actor=Depends(get_current_user), db: Session = Depends(get_db)):
+    """HOD-only overview of explainable attendance, verified backlog and credit signals."""
+    if actor.get("role") != "hod":
+        raise HTTPException(status_code=403, detail="Only HOD can view department risk signals")
+    students = db.query(Student).filter(
+        Student.department.in_(["IoT", "Internet of Things"])
+    ).order_by(Student.student_id).all()
+    results = []
+    for student in students:
+        item = assess_student_risk(db, student)
+        user = db.query(User).filter(User.id == student.user_id).first()
+        item["student_name"] = user.name if user else None
+        item["year"] = student.year
+        results.append(item)
+    return {
+        "department": "Internet of Things",
+        "total_students": len(results),
+        "students_with_signals": sum(1 for item in results if item["signals"]),
+        "students": results,
+        "note": "Review signals with source records. This endpoint does not make eligibility, detention, backlog, or other academic decisions.",
+    }
