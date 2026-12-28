@@ -3,8 +3,8 @@ from app.agents.attendance_agent import status, draft_parent_message, build_atte
 
 def test_attendance_thresholds():
     assert status(85.01) == "GOOD"
-    assert status(85) == "NEEDS ATTENTION"
-    assert status(84.99) == "NEEDS ATTENTION"
+    assert status(85) == "MODERATE"
+    assert status(84.99) == "MODERATE"
     assert status(75) == "NEEDS ATTENTION"
     assert status(74.99) == "ALERT"
 
