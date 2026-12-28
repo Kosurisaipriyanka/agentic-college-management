@@ -24,3 +24,14 @@ def test_number_rejects_non_finite_credit_values(value):
 def test_number_rejects_non_numeric_credit_values(value):
     with pytest.raises(ValueError, match="numeric"):
         _number(value)
+
+
+def test_official_result_csv_with_headers_but_no_records_is_rejected():
+    from app.routes.official_result_evidence import _parse_csv
+
+    raw = (
+        "University Id,Student Name,Academic Year,Semester,"
+        "Attempt CREDITS,OBTAINED CREDITS,CS101\n"
+    ).encode("utf-8")
+    with pytest.raises(ValueError, match="no course result records"):
+        _parse_csv("results.csv", raw)
