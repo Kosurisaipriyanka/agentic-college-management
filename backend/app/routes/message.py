@@ -267,6 +267,12 @@ def get_conversation(
 
 IMAGE_DIR = Path(__file__).resolve().parents[2] / "uploads" / "images"
 MAX_IMAGE_BYTES = 5 * 1024 * 1024
+IMAGE_MEDIA_TYPES = {
+    ".png": "image/png",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".webp": "image/webp",
+}
 IMAGE_SIGNATURES = {
     ".png": lambda data: data.startswith(bytes.fromhex("89504e470d0a1a0a")),
     ".jpg": lambda data: data.startswith(bytes.fromhex("ffd8ff")),
@@ -388,12 +394,7 @@ def get_image_message(image_message_id: int, current_user=Depends(get_current_us
             raise HTTPException(status_code=400, detail="Invalid image path")
         if not image_path.is_file():
             raise HTTPException(status_code=404, detail="Image file not found")
-        media_type = {
-            ".png": "image/png",
-            ".jpg": "image/jpeg",
-            ".jpeg": "image/jpeg",
-            ".webp": "image/webp",
-        }.get(image_path.suffix.lower(), "application/octet-stream")
+        media_type = IMAGE_MEDIA_TYPES.get(image_path.suffix.lower(), "application/octet-stream")
         return FileResponse(path=image_path, media_type=media_type)
     finally:
         db.close()
