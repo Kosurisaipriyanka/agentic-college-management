@@ -53,12 +53,18 @@ def list_courses(search:Optional[str]=None,include_archived:bool=False,actor=Dep
 def create_course(data:CourseCreate,actor=Depends(require_role("hod"))):
     db=SessionLocal()
     try:
-        if db.query(AcademicCourse).filter(AcademicCourse.course_code==data.course_code.strip()).first():
-            raise HTTPException(status_code=409,detail="Course code already exists.")
-        user=db.query(User).filter(User.user_id==actor["user_id"]).first()
-        payload=data.model_dump(exclude={"reason"})
-        payload["course_code"]=payload["course_code"].strip().upper()
-        payload["course_name"]=payload["course_name"].strip()
+        normalized_code = data.course_code.strip().upper()
+        if db.query(AcademicCourse).filter(AcademicCourse.course_code == normalized_code).first():
+            raise HTTPException(status_code=409, detail="Course code already exists.")
+        user = db.query(User).filter(User.user_id == actor["user_id"]).first()
+        if not user:
+            raise HTTPException(status_code=401, detail="HOD account not found.")
+        payload = data.model_dump(exclude={"reason"})
+        payload["course_code"] = normalized_code
+        payload["course_name"] = payload["course_name"].strip()
+        for field in ("course_category", "course_type", "applicable_semester", "curriculum_version"):
+            if payload[field] is not None:
+                payload[field] = payload[field].strip()
         course=AcademicCourse(**payload,is_active=True)
         db.add(course);db.flush()
         db.add(AcademicAuditLog(actor_user_id=user.id,action="CREATE",entity_type="COURSE",entity_id=course.id,
