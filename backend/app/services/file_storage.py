@@ -62,17 +62,20 @@ def store_file(key: str, data: bytes, content_type: str) -> str:
 
     base_url, service_key, bucket = _supabase_config()
     url = f"{base_url}/storage/v1/object/{quote(bucket, safe='')}/{quote(safe_key, safe='/')}"
-    response = requests.post(
-        url,
-        headers={
-            "Authorization": f"Bearer {service_key}",
-            "apikey": service_key,
-            "Content-Type": content_type or "application/octet-stream",
-            "x-upsert": "false",
-        },
-        data=data,
-        timeout=30,
-    )
+    try:
+        response = requests.post(
+            url,
+            headers={
+                "Authorization": f"Bearer {service_key}",
+                "apikey": service_key,
+                "Content-Type": content_type or "application/octet-stream",
+                "x-upsert": "false",
+            },
+            data=data,
+            timeout=30,
+        )
+    except requests.RequestException as exc:
+        raise StorageError("Supabase Storage upload request failed") from exc
     if response.status_code not in (200, 201):
         raise StorageError(f"Supabase Storage upload failed ({response.status_code})")
     return safe_key
@@ -92,11 +95,14 @@ def read_file(key: str) -> bytes:
 
     base_url, service_key, bucket = _supabase_config()
     url = f"{base_url}/storage/v1/object/{quote(bucket, safe='')}/{quote(safe_key, safe='/')}"
-    response = requests.get(
-        url,
-        headers={"Authorization": f"Bearer {service_key}", "apikey": service_key},
-        timeout=30,
-    )
+    try:
+        response = requests.get(
+            url,
+            headers={"Authorization": f"Bearer {service_key}", "apikey": service_key},
+            timeout=30,
+        )
+    except requests.RequestException as exc:
+        raise StorageError("Supabase Storage download request failed") from exc
     if response.status_code == 404:
         raise FileNotFoundError(safe_key)
     if response.status_code != 200:
@@ -117,11 +123,14 @@ def delete_file(key: str) -> None:
 
     base_url, service_key, bucket = _supabase_config()
     url = f"{base_url}/storage/v1/object/{quote(bucket, safe='')}/{quote(safe_key, safe='/')}"
-    response = requests.delete(
-        url,
-        headers={"Authorization": f"Bearer {service_key}", "apikey": service_key},
-        timeout=30,
-    )
+    try:
+        response = requests.delete(
+            url,
+            headers={"Authorization": f"Bearer {service_key}", "apikey": service_key},
+            timeout=30,
+        )
+    except requests.RequestException as exc:
+        raise StorageError("Supabase Storage delete request failed") from exc
     if response.status_code not in (200, 204, 404):
         raise StorageError(f"Supabase Storage delete failed ({response.status_code})")
 
