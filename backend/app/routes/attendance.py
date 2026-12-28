@@ -49,7 +49,7 @@ def validate_attendance_dataframe(df):
     missing_columns = [column for column in REQUIRED_COLUMNS if column not in df.columns]
     if missing_columns:
         raise ValueError("Required columns are missing: " + ", ".join(missing_columns))
-    non_blank_rows = df.replace(r"^\\s*$", pd.NA, regex=True).dropna(how="all")
+    non_blank_rows = df.replace(r"^\s*$", pd.NA, regex=True).dropna(how="all")
     if non_blank_rows.empty:
         raise ValueError("Attendance worksheet contains no data rows")
 
