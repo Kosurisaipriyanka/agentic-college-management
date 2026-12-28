@@ -25,8 +25,19 @@ router = APIRouter(
 )
 
 
+def attendance_percentage(record):
+    """Calculate attendance from verified class counts; missing/invalid data stays unavailable."""
+    conducted = record.classes_conducted or 0
+    attended = record.classes_attended or 0
+    if conducted <= 0 or attended < 0 or attended > conducted:
+        return None
+    return attended * 100.0 / conducted
+
+
 def get_status(percentage: float):
     """Return the exact subject-level attendance category."""
+    if percentage is None:
+        return "NO DATA"
     if percentage < 75:
         return "ALERT"
     if percentage <= 85:
@@ -35,17 +46,8 @@ def get_status(percentage: float):
 
 
 def classify_student_attendance(records):
-    """Classify a student from all recorded subject percentages.
-
-    Records with no conducted classes do not count as attendance data.
-    The returned category is mutually exclusive and never treats missing
-    attendance as GOOD.
-    """
-    percentages = [
-        float(record.percentage)
-        for record in records
-        if (record.classes_conducted or 0) > 0 and record.percentage is not None
-    ]
+    """Classify a student from calculated subject percentages, never treating missing data as GOOD."""
+    percentages = [value for value in (attendance_percentage(record) for record in records) if value is not None]
     if not percentages:
         return "NO DATA"
     if any(value < 75 for value in percentages):
@@ -56,14 +58,11 @@ def classify_student_attendance(records):
 
 
 def has_subject_below_threshold(records, threshold=85):
-    """Whether at least one subject is below the given percentage threshold."""
+    """Whether at least one valid subject is below the given percentage threshold."""
     return any(
-        record.percentage is not None
-        and (record.classes_conducted or 0) > 0
-        and float(record.percentage) < threshold
+        (value := attendance_percentage(record)) is not None and value < threshold
         for record in records
     )
-
 
 def get_iot_students(db):
     """Get students from the IoT department using either department name."""
@@ -160,7 +159,8 @@ def hod_dashboard(
                 })
 
             for record in attendance_records:
-                if record.percentage is not None and (record.classes_conducted or 0) > 0 and record.percentage < 85:
+                percentage = attendance_percentage(record)
+                if percentage is not None and percentage < 85:
                     subject = db.query(Subject).filter(
                         Subject.id == record.subject_id
                     ).first()
@@ -170,8 +170,8 @@ def hod_dashboard(
                         "year": student.year,
                         "subject_code": subject.code if subject else None,
                         "subject_name": subject.name if subject else None,
-                        "attendance": round(record.percentage, 2),
-                        "status": get_status(record.percentage)
+                        "attendance": round(percentage, 2),
+                        "status": get_status(percentage)
                     })
 
         return {
@@ -267,9 +267,8 @@ def get_risk_students(
 
                 risk_subjects = [
                     record for record in attendance_records
-                    if record.percentage is not None
-                    and (record.classes_conducted or 0) > 0
-                    and float(record.percentage) < 85
+                    if (attendance_percentage(record) is not None)
+                    and attendance_percentage(record) < 85
                 ]
                 risk_students.append({
                     "student_id": student.student_id,
