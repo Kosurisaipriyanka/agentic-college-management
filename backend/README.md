@@ -97,6 +97,15 @@ Replace the example backup filenames with the actual filenames printed by `backu
 
 After restoration, inspect the restored database using a separate temporary `DATABASE_URL`, verify representative student records and uploaded files, and only then consider a controlled recovery. Never point the live application at a restore-test directory. Keep encrypted off-host backups and follow the institution's data-retention and privacy requirements.
 
+### Read-only schema audit before generating migrations
+Before creating the initial Alembic revision, run this from the `backend` directory against a copy of the current database first:
+```powershell
+python scripts/audit_database_schema.py
+```
+The script compares ORM table and column names with the selected database and reports missing or unexpected objects. It is read-only: it does not create, alter, or delete database objects. It does not compare column types, indexes, foreign keys, defaults, or constraints, so a clean report is not proof that schemas are identical. Review those details separately before baselining an existing database or applying a migration.
+
+Do not generate a production migration from an empty or guessed database. Use the real schema from a backed-up database copy, inspect the generated revision, test upgrade and downgrade on disposable copies, and only then plan production rollout.
+
 ### Versioned database migration setup
 Alembic configuration is now included under `backend/alembic.ini` and `backend/migrations/`. The environment loads the application's SQLAlchemy metadata, including the registered ORM models, and reads `DATABASE_URL`.
 
