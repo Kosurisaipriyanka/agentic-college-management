@@ -11,6 +11,7 @@ import 'hod_tools.dart';
 import 'hod_attendance_management.dart';
 import 'agent_review.dart';
 import 'student_support.dart';
+import 'course_tutor.dart';
 import 'student_risk_signals.dart';
 import 'department_report.dart';
 import 'academic_dashboard.dart';
@@ -1130,6 +1131,8 @@ class _DashboardPageState extends State<DashboardPage> {
         AcademicDashboard(role: widget.role),
         if (widget.role == 'student' && data?['student_id'] != null)
           StudentSupportWidget(registrationNumber: data!['student_id'].toString()),
+        if (widget.role == 'student' && data?['student_id'] != null)
+          CourseTutorWidget(registrationNumber: data!['student_id'].toString()),
         if (widget.role == 'hod') const HodAttendanceManagement(),
         riskDetailsWidget(),
         if (widget.role == 'hod') const StudentRiskSignalsWidget(),
