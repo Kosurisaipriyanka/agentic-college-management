@@ -25,3 +25,12 @@ def test_roster_import_reports_missing_columns_before_empty_rows():
 def test_roster_import_accepts_rows_with_required_columns():
     frame = pd.DataFrame([{"student_uni_id": "2300100001", "name": "Student", "year": "2"}])
     validate_roster_dataframe(frame, {"student_uni_id", "name", "year"}, "Student roster")
+
+
+def test_roster_import_rejects_worksheet_with_only_blank_rows():
+    frame = pd.DataFrame([
+        {"student_uni_id": None, "name": None, "year": None},
+        {"student_uni_id": None, "name": None, "year": None},
+    ])
+    with pytest.raises(ValueError, match="no data rows"):
+        validate_roster_dataframe(frame, {"student_uni_id", "name", "year"}, "Student roster")
